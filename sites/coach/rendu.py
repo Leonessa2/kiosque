@@ -1,127 +1,67 @@
-import datetime as D, random
+"""VeVe Coach: one-to-one coaching for VeVe collectors, in English. No price, date or testimonial is invented."""
+import json
 from commun import *
-from donnees import NOM_RARETE
-
-NOM = 'VeVe Coach'
-SAVOIRS = [
-    ('A waitlist drop starts at 8:00. When does the waitlist close?', ['7:00', '7:55', '8:00', '8:05'], 1, 'It closes five minutes before the drop. Join earlier: it opens twelve hours before.'),
-    ('How many US dollars is one gem?', ['$0.10', '$1', '$10'], 1, 'One gem is one dollar. Since November 2025 a gem cannot be turned back into dollars.'),
-    ('What does FA mean on a collectible?', ['First Appearance', 'Full Animation', 'Final Artwork'], 0, 'It is the first time a character appears on VeVe as a premium collectible.'),
-    ('In a waitlist drop, who gets the pieces?', ['The fastest to click', 'A random draw', 'The largest collections'], 1, 'Places are drawn at random among those registered. Verified accounts come first.'),
-    ('What do you need before you can sell on the VeVe Market?', ['A crypto wallet', 'A verified identity', 'Ten collectibles'], 1, 'Buying is open to everyone. Selling needs an identity check, which can take a while: do it early.'),
-    ('In a blind box, when do you learn which version you have?', ['Before joining', 'After paying', 'One week later'], 1, 'The rarity and the copy number are drawn at random and shown once the purchase is complete.'),
-    ('What is the floor of a piece?', ['The last sale', 'The lowest asking price', 'The store price'], 1, 'It is the cheapest copy on offer now. It says what a seller wants, not what a buyer paid.'),
-    ('You are drawn in a waitlist but do nothing. What happens?', ['You are charged', 'You lose the place', 'It waits until tomorrow'], 1, 'The place goes back to the store a few minutes after the drop, where anyone can buy it.'),
+PROG = [
+ dict(a='first-lap', img='debut', t='First lap', qui='You have just arrived, or never dared to start.', gain='You leave with five pieces chosen on purpose, and a monthly budget.', d='VeVe Coach: the First Lap programme for new VeVe collectors. Set a budget, choose a theme and buy your first five pieces without the usual mistakes.',
+  f=['Set an amount you are happy to spend each month, knowing gems do not turn back into money.', 'Find your theme: one brand, one character or one era, so your collection tells a story.', 'Read a piece before buying it: rarity, edition size, price history.', 'Choose your first five pieces together, and explain each choice out loud.'], av='Bring your list of favourite films, comics or games. That is all.'),
+ dict(a='set-builder', img='sets', t='Set builder', qui='You own a bit of everything and want to finish something.', gain='You leave with one set to complete, in order, and a ceiling price for each piece.', d='VeVe Coach: the Set Builder programme. Pick one set, find the cheapest order to complete it, and know when to wait and when to buy.',
+  f=['Look at what you own and find the set you are closest to finishing.', 'Work out what the missing pieces cost today, and which one is the bottleneck.', 'Write a ceiling price for each piece, and a rule for when to walk away.', 'Decide which duplicates to sell to pay for the rest.'], av='Bring a list of the sets you have started, even the ones you gave up on.'),
+ dict(a='mint-hunter', img='mint', t='Mint hunter', qui='You care about which number you own, not only which piece.', gain='You leave with a hunting list of numbers, and the message to send with each offer.', d='VeVe Coach: the Mint Hunter programme. Learn which VeVe mint numbers carry meaning, find who owns them and make offers that get answered.',
+  f=['Sort the numbers that mean something from the ones that only look nice.', 'Connect a number to a story: a first issue, a jersey, a birth year.', 'Use Edition Finder to see who holds it, and Make an Offer to start the talk.', 'Practise a negotiation: opening price, limit, and how to say no politely.'], av='Bring one number you dream of owning.'),
+ dict(a='collection-check-up', img='bilan', t='Collection check-up', qui='You have collected for years and lost track of it.', gain='You leave with three lists: keep, sell, craft.', d='VeVe Coach: the Collection Check-up. Go through your VeVe collection with a coach and leave with three clear lists: keep, sell and craft.',
+  f=['Go through your collection page by page, without judging past purchases.', 'Spot the pieces that earn points, complete a set or carry a good number.', 'Find what is worth more to someone else than to you.', 'Plan the next three months: one goal, one limit, one date to look back.'], av='Bring your collection, open on your own device. A coach never needs your password.'),
 ]
+EX = [
+ ('The five-minute wait', ['Find a piece you want right now.', 'Close the app for five minutes.', 'Say out loud why you want it, without the words “rare” or “cheap”.', 'If you have an answer, buy it. If not, you have just saved your gems.'], 'Trains: buying for a reason.'),
+ ('Read the label', ['Open any piece on the Market.', 'Give its rarity, its edition size and its floor price without looking twice.', 'Repeat with ten pieces, until it takes you ten seconds each.'], 'Trains: reading a listing at a glance.'),
+ ('Beat the box', ['Take an upcoming blind box and note its price.', 'Divide each edition size by the total number of boxes. Those are your odds.', 'Decide which outcome you would be happy with, and how likely it is.'], 'Trains: knowing your odds before a drop.'),
+ ('The number game', ['Open your collection and pick ten mint numbers.', 'For each one, look for a link: a year, a jersey, an issue number, a birthday.', 'Keep the best story and tell it to someone.'], 'Trains: seeing the value in a number.'),
+ ('One in, one out', ['For a month, sell or trade one piece each time you buy one.', 'Notice which ones you cannot let go. That is your real collection.'], 'Trains: focus.'),
+ ('The photo test', ['Place your latest piece in your room with AR.', 'Take one picture good enough to print.', 'If you do not feel like doing it, ask yourself why you bought it.'], 'Trains: enjoying what you already have.'),
+]
+Q = [
+ ('Before you buy a piece, you mostly look at…', ['The picture', 'The price', 'The price, the edition size and the history']),
+ ('How much do you spend on VeVe in a month?', ['No idea', 'Roughly, looking back', 'I set the amount in advance']),
+ ('A drop starts in an hour. You…', ['Join because everybody is', 'Join if I like the piece', 'Know my odds, and my limit']),
+ ('Someone offers you double for one of your pieces.', ['I accept at once', 'I check the floor', 'I check the floor, the number and what I lose elsewhere']),
+ ('Your collection is…', ['A bit of everything', 'A few themes', 'One clear idea I can explain']),
+ ('A message from “VeVe support” asks for your login code.', ['I send it', 'I hesitate', 'I report it']),
+ ('Do you know what your loyalty points can buy?', ['What points?', 'More or less', 'Yes, and I have a plan for them']),
+ ('When did you last sell something?', ['Never', 'Once or twice', 'I sell regularly, on purpose']),
+]
+CONSEIL = ['Do the drill “Read the label”: look at edition size and history before the picture.', 'Write down one monthly amount tonight, and keep to it for three months.', 'Before the next drop, work out your odds with the drill “Beat the box”.', 'Decide on a selling price for your three favourite pieces before any offer arrives.', 'Describe your collection in one sentence. If you cannot, choose a theme.', 'Never share a login code with anyone. Turn on a passkey today.', 'Open your profile, find your points, and look at what they can get you.', 'Sell one duplicate this week, just to learn how it works.']
 
 
-def gabarit(s, adresse, corps):
-    def l(u, t):
-        return f'<a href="{u}"{" aria-current=page" if u == adresse else ""}>{t}</a>'
+def gabarit(s, a, corps):
+    l = lambda u, t: f'<a href="{u}"{" aria-current=page" if u == a else ""}>{t}</a>'
     return f'''<body>
 <a class="saut" href="#contenu">Skip to content</a>
-<header><div class="c"><a class="marque" href="/">VeVe Coach</a><nav aria-label="Main">{l('/', 'Seven days')}{l('/drill/', 'Daily drill')}{l('/drop-day/', 'Drop day')}</nav></div></header>
+<header><div class="c"><a class="m" href="/">VeVe <b>Coach</b></a><nav aria-label="Main">{l('/programmes/', 'Programmes')}{l('/test/', 'Free test')}{l('/drills/', 'Drills')}{l('/about/', 'About')}</nav></div></header>
 <main id="contenu">{corps}</main>
-<footer><div class="c"><p>VeVe Coach is free training made by a collector. It is not run by VeVe or ECOMI. Names and pictures belong to their owners. Your progress stays in your browser. We teach how things work, not what to buy: nothing here is financial advice.</p><nav aria-label="Footer">{l('/legal/', 'Legal and privacy')}</nav></div></footer>
+<footer><div class="c"><p>VeVe Coach is an independent service, not run or endorsed by VeVe or ECOMI. Coaching is about collecting well. It is not financial advice, and nobody here will promise you a profit. Pictures are montages made with VeVe collectibles, © their owners.</p><nav aria-label="Footer">{l('/about/', 'How it works')}{l('/legal/', 'Legal and privacy')}</nav></div></footer>
 '''
 
 
-def questions(d):
-    h = random.Random(d.jour.isoformat())
-    l = [p for p in d.objets if p['image'].endswith('webpFull.webp') and p['tirage'] and p['floor'] and p['floor'] >= 2 and p['date'] < d.jour - D.timedelta(30)]
-    l.sort(key=lambda p: p['id'])
-    pris = set()
-
-    def paire(cle, rapport, maxi):
-        while True:
-            a, b = h.sample(l, 2)
-            x, y = sorted((cle(a), cle(b)))
-            if {a['id'], b['id'], a['marque'], b['marque']} & pris or a['marque'] == b['marque'] or not (x and rapport <= y / x <= maxi):
-                continue
-            pris.update((a['id'], b['id'], a['marque'], b['marque']))
-            return a, b
-
-    def carte(p):
-        return {'t': p['nom'], 'i': p['image']}
-    q = []
-    a, b = paire(lambda p: p['tirage'], 2.5, 12)
-    m, g = sorted((a, b), key=lambda p: p['tirage'])
-    q.append({'q': 'Which one has fewer copies?', 'r': [carte(a), carte(b)], 'b': 0 if m is a else 1, 'e': f'{m["nom"]} ({NOM_RARETE[m["rarete"]]}) has {m["tirage"]:,} copies. {g["nom"]} ({NOM_RARETE[g["rarete"]]}) has {g["tirage"]:,}.'})
-    a, b = paire(lambda p: p['floor'], 3, 15)
-    m, g = sorted((a, b), key=lambda p: p['floor'])
-    q.append({'q': 'Which one has the higher floor price today?', 'r': [carte(a), carte(b)], 'b': 0 if g is a else 1, 'e': f'{g["nom"]} starts at {argent(g["floor"])} with {g["tirage"]:,} copies; {m["nom"]} at {argent(m["floor"])} with {m["tirage"]:,}.'})
-    p = h.choice([p for p in l if p['frais'] in ('8.5%', '4.5%', '5.5%', '2.5%') and p['floor'] >= 10 and p['id'] not in pris])
-    pris.update((p['id'], p['marque']))
-    f = float(p['frais'][:-1])
-    prix = h.choice([20, 40, 50, 80, 120, 200])
-    juste = prix * (1 - f / 100)
-    faux = sorted({round(juste, 2), float(prix), round(prix * (1 - 0.10 if f != 10 else .85), 2)})
-    q.append({'q': f'You sell “{p["nom"]}” for {prix} gems. The fee is {p["frais"]}. How many gems reach you?', 'r': [{'t': f'{v:g} gems'} for v in faux], 'b': faux.index(round(juste, 2)), 'e': f'{p["frais"]} of {prix} is {prix * f / 100:g}. It is taken from the seller, so {juste:g} gems are left.'})
-    a, b = paire(lambda p: (p['date'] - D.date(2020, 9, 1)).days, 1.6, 6)
-    v, r = sorted((a, b), key=lambda p: p['date'])
-    q.append({'q': 'Which one was released first?', 'r': [carte(a), carte(b)], 'b': 0 if v is a else 1, 'e': f'{v["nom"]} came out on {date_en(v["date"])}, {r["nom"]} on {date_en(r["date"])}.'})
-    t, rep, bon, ex = SAVOIRS[d.jour.toordinal() % len(SAVOIRS)]
-    q.append({'q': t, 'r': [{'t': x} for x in rep], 'b': bon, 'e': ex})
-    return q
-
-
 def rendre(d):
-    s = Site('coach', 'vevecoach.com', NOM, gabarit, theme='#1553c7')
-    s.jour = d.jour
-    # prochains drops avec une heure connue
-    futurs = {}
-    for x in d.drops:
-        if x['heure_utc'] and x['date'] > d.jour - D.timedelta(1):
-            t = D.datetime.combine(x['date'], D.time.fromisoformat(x['heure_utc']))
-            if t > d.collecte:
-                futurs.setdefault(t, {}).setdefault(x['marque'], []).append(x)
-    futurs = sorted(futurs.items())
-    n8 = [p for p in d.objets if p['floor'] and p['boutique'] and p['date'] < d.jour - D.timedelta(30)]
-    sous = sum(p['floor'] < p['boutique'] for p in n8)
-    ex = next(p for p in sorted(d.objets, key=lambda p: -(p['tirage'] or 0)) if p['floor'] and p['ath'] and p['licence'] == 'Marvel' and p['ath'] > 8 * p['floor'])
-
-    jours = [
-        ('Know the ground', 'Two shops, one currency.', 'By tonight you can tell the Store from the Market, and you know what a gem is.', '<h2>The Store and the Market</h2><p>The Store belongs to VeVe. New pieces arrive there at a fixed price: that is a drop. The Market belongs to collectors, who sell to each other at any price they like. The same piece can cost $10 in the Store on Sunday and $6 or $40 on the Market on Monday.</p><h2>Gems</h2><p>You pay in gems. One gem is one US dollar. Gems do not turn back into dollars, so never load more than you plan to spend.</p>', ['Open the app and find the Store, then the Market', 'Find the price of one piece in the Store and one on the Market', 'Set a monthly limit, in dollars, and write it down']),
-        ('Read a piece', 'Rarity is a word, edition size is a number.', 'By tonight you look at the number of copies before the name of the rarity.', '<h2>The three lines that matter</h2><p>The <b>edition size</b> tells you how many copies exist. The <b>copy number</b> tells you which one is on sale. The <b>rarity</b>, from Common to Secret Rare, only ranks the versions of one release.</p><h2>Why it matters</h2><p>A Secret Rare can have 50 copies in one series and 2,000 in another. If you compare two pieces from different series, compare the sizes and forget the words.</p>', ['Pick three pieces and say how many copies exist without looking twice', 'Find a Common with fewer copies than a Secret Rare', 'Do today’s drill']),
-        ('Read a price', 'An asking price is only a wish.', 'By tonight you can explain why a floor is not a value.', f'<h2>The floor</h2><p>The floor is the lowest price somebody asks. If nobody buys, it can stay there for a year. A price is solid when copies really change hands at it.</p><h2>The record high</h2><div class="ex"><p><b>{e(ex["nom"])}</b> reached {argent(ex["ath"])} on {date_en(D.date.fromisoformat(ex["ath_date"]))}. Its floor today is {argent(ex["floor"])}.</p></div><p>For pieces released before 2023, most records date from 2021 and 2022. They are history, not a target. Of the {len(n8):,} collectibles we can compare, {sous:,} now cost less than their original store price.</p>', ['Choose a piece and compare its floor with its store price', 'Open its recent sales in the app: how many this week?', 'Do today’s drill']),
-        ('Choose your lane', 'A collection needs an edge.', 'By tonight you have one sentence that says what you collect.', '<h2>One sentence</h2><p>“Every Spider-Man under $20.” “Vehicles only.” “One piece per artist.” Any rule works, as long as it lets you say no. A rule protects you from buying everything on a busy Sunday.</p><h2>Finish something small</h2><p>A set of five pieces that you complete is more satisfying than fifty unrelated ones, and easier to show.</p>', ['Write your sentence', 'Find a set of six pieces or fewer that fits it', 'Remove from your wishlist everything that does not']),
-        ('Learn the waitlist', 'It is a draw, not a race.', 'By tonight you know every step of a drop, to the minute.', '<h2>The timetable</h2><p>The waitlist opens <b>twelve hours before</b> the drop and closes <b>five minutes before</b>. You can join, leave and join again until then. At drop time, places are drawn at random. Accounts with a verified identity come first.</p><h2>If you are drawn</h2><p>A timer shows the few minutes you have to pay. Miss it and your place goes back to the Store, about seven minutes after the drop. That is also your second chance if you were not drawn: be on the Store page at that moment.</p><h2>Points</h2><p>Part of the places can be reserved for collectors who bid MCP points, the loyalty points of the app. You lose the points only if you win a place.</p>', ['Turn on notifications for drops', 'Start the identity check if you have not', 'Say the timetable out loud: 12 hours, 5 minutes, 7 minutes']),
-        ('Trade on the Market', 'Patience beats speed.', 'By tonight you can work out what a sale leaves you.', '<h2>Buying</h2><p>Look at the five cheapest copies, not only the first. If the next ones cost nearly the same, there is no hurry. The hours after a drop are the most nervous: waiting a week is often cheaper, though never guaranteed.</p><h2>Selling</h2><p>The seller pays the fees: 2.5% for VeVe, plus the brand’s share. For Marvel the total is usually 8.5%.</p><div class="ex"><p>Sold at 40 gems with 8.5% in fees: 40 − 3.40 = <b>36.60 gems</b> for you.</p></div>', ['Work out what you would receive for a piece you like at 8.5%', 'Watch one piece for the day without buying it', 'Do today’s drill']),
-        ('Race day', 'Do it once, calmly.', 'Tonight you take part in a drop, or you know exactly how you would.', '<h2>You are ready</h2><p>You know the shops, the numbers, the prices, your rule, the timetable and the fees. The rest is a checklist, and we keep one for you.</p><p><a class="btn" href="/drop-day/">Open the drop-day checklist</a></p><h2>And if you miss it?</h2><p>There is another drop next week, and the Market the next morning. A missed drop costs nothing. A rushed purchase does.</p>', ['Pick the next drop that fits your sentence, or decide to skip it', 'Go through the drop-day checklist', 'Do today’s drill and aim for five out of five']),
-    ]
-    lanes = ''.join(f'<li data-j="{i}"><a href="/day-{i}/"><strong>{j[0]}</strong><span>{j[1]}</span><em><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9l5 5 9-11" fill="none" stroke="currentColor" stroke-width="3.2"/></svg>Done</em><b aria-hidden="true">{i}</b></a></li>' for i, j in enumerate(jours, 1))
-    desc = 'A free seven-day programme to learn VeVe: the store, the market, editions, prices, waitlists and fees. Ten minutes a day, plus a daily drill.'
-    s.page('/', 'VeVe Coach: ready for drop day in seven days', desc, f'''<div class="c depart"><h1>Ready for drop day in seven days</h1><div><p>Ten minutes a day, one lane at a time. You learn how VeVe works before you spend, and you test yourself on real pieces.</p></div></div>
-<ol class="couloirs">{lanes}</ol><div class="c"><div class="avance" hidden><span></span><button type="button" id="zero">Start over</button></div>
-<section class="duo"><div><h2>Five questions a day</h2><p>Two pieces, one question: which is rarer, which costs more, which came first? The pieces are real, the answers are measured, and the questions change every day.</p><a class="btn" href="/drill/">Do today’s drill</a></div><div><h2>A checklist for the day itself</h2><p>When the waitlist opens, when it closes, how long you have to pay, and what to do if you are not drawn. With the time of the next drop on your own clock.</p><a class="btn nu" href="/drop-day/">Prepare for the next drop</a></div></section></div>''', scripts=['app.js'], ld=[s.website(desc), {'@context': 'https://schema.org', '@type': 'Course', 'name': 'Ready for VeVe drop day in seven days', 'description': desc, 'provider': {'@type': 'Organization', 'name': NOM, 'url': 'https://vevecoach.com/'}, 'isAccessibleForFree': True, 'inLanguage': 'en', 'hasCourseInstance': {'@type': 'CourseInstance', 'courseMode': 'online', 'courseWorkload': 'PT10M'}, 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD', 'category': 'Free'}}])
-    for i, (t, sous_t, but, texte, taches) in enumerate(jours, 1):
-        tl = ''.join(f'<li><label><input type="checkbox" id="j{i}t{k}"><span>{x}</span></label></li>' for k, x in enumerate(taches))
-        suite = f'<a class="btn nu" href="/day-{i + 1}/">Go to day {i + 1}</a>' if i < 7 else '<a class="btn nu" href="/drill/">Keep training</a>'
-        s.page(f'/day-{i}/', f'Day {i}: {t} | VeVe Coach', f'{sous_t} {but} Day {i} of the free seven-day VeVe training.', f'<div class="c"><div class="jour"><div class="num" aria-hidden="true"><span>{i}</span></div><div><h1>{t}</h1><p class="but">{but}</p>{texte}<h2>Today’s exercises</h2><ul class="taches">{tl}</ul><div class="suite"><button class="btn" id="fini" type="button" data-j="{i}">Mark day {i} as done</button>{suite}</div></div></div></div>', scripts=['app.js'], ld=[s.fil(('Seven days', '/'), (f'Day {i}: {t}', f'/day-{i}/'))])
-    s.json('/drill/today.json', questions(d))
-    v = d.jour.strftime('%Y%m%d')
-    s.page('/drill/', 'VeVe quiz of the day: five questions on real pieces', 'Which VeVe collectible is rarer? Which costs more? A new five-question quiz every day, built from the real catalogue.', f'<div class="c depart"><h1>Today’s drill</h1><p>Five questions for {date_en(d.jour, False)}. Trust your eye, then read the numbers.</p></div><div class="c"><div class="exo" data-q="/drill/today.json?v={v}"><p>Loading the questions. This page needs JavaScript.</p></div></div>', scripts=['app.js'], ld=[s.fil(('Seven days', '/'), ('Daily drill', '/drill/'))])
-
-    if futurs:
-        t, m = futurs[0]
-        nom = max(m.items(), key=lambda x: len(x[1]))
-        pieces = ', '.join(dict.fromkeys(e(x['nom']) for x in nom[1]))
-        iso = t.isoformat() + 'Z'
-        bloc = f'<section><h2>Next drop: {e(nom[0])}</h2><p>{pieces}. On <time id="drop" datetime="{iso}" data-t="{iso}">{date_en(t.date())}, {t:%H:%M} UTC</time>.</p><div class="compte" id="rebours" aria-hidden="true"></div><p>If it uses a waitlist, it opens <b id="ouvre">twelve hours before</b> and closes at <b id="ferme">five minutes before</b>. Check the format in the app: some pieces are crafts or auctions.</p></section>'
-        autres = ''.join(f'<li><b>{date_en(t.date(), False)}, {t:%H:%M} UTC</b>: {", ".join(e(x) for x in m)}</li>' for t, m in futurs[1:6])
-        bloc += f'<section><h2>After that</h2><ul>{autres}</ul></section>' if autres else ''
-    else:
-        bloc = '<section><h2>Next drop</h2><p>No drop with a known time is announced yet. VeVe usually publishes the next ones a few days ahead, in the app.</p></section>'
-    listes = [('The day before', ['Read the drop page: price, number of copies, one version or a blind box', 'Decide your maximum, including what you will do if you get the version you did not want', 'Check that you can log in, and that your payment card works']), ('When the waitlist opens, twelve hours before', ['Join the waitlist', 'Turn on Auto-Pay only if you are sure: it buys for you if you are drawn']), ('At drop time', ['Open the app two minutes early, on a stable connection', 'Drawn: pay before the timer ends', 'Not drawn: go to the Store page seven minutes after the drop, when unclaimed places return']), ('Afterwards', ['Look at the copy number you received', 'Do not sell or buy more in the first hour: let prices settle', 'Compare what you spent with your monthly limit'])]
-    k = 0
-    tx = ''
-    for t, l in listes:
-        tx += f'<h3>{t}</h3><ul class="taches">'
-        for x in l:
-            tx += f'<li><label><input type="checkbox" id="d{k}"><span>{x}</span></label></li>'
-            k += 1
-        tx += '</ul>'
-    s.page('/drop-day/', 'VeVe drop-day checklist and next drop time', 'Everything to do before, during and after a VeVe drop, with the waitlist times and a countdown to the next drop on your own clock.', f'<div class="c depart"><h1>Drop day</h1><p>Before, during and after. Tick as you go: your list is kept on this device.</p></div><div class="c">{bloc}<section><h2>The checklist</h2>{tx}</section></div>', scripts=['app.js'], ld=[s.fil(('Seven days', '/'), ('Drop day', '/drop-day/'))])
-    s.page('/legal/', 'Legal and privacy | VeVe Coach', 'Publisher, hosting and privacy.', f'<div class="c"><h1 style="padding-top:1.4rem">Legal and privacy</h1><section><h2>Publisher</h2><p>vevecoach.com is published by a private individual, on a non-professional basis. Their identity has been communicated to the hosting provider, as provided by law.</p><h2>Hosting</h2><p>{HEBERGEUR}. Delivery: Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p><h2>Independence</h2><p>No connection with VeVe, ECOMI or the brands named. Names and pictures identify the pieces and belong to their owners.</p><h2>Privacy</h2><p>No account, no cookies, no advertising, no statistics script. Your ticks and your progress are saved by your own browser. Pictures in the drill come from VeVe’s servers, which see your IP address.</p></section></div>', index=False)
-    s.page('/404/', 'Out of the lanes | VeVe Coach', 'This page does not exist.', '<div class="c depart"><h1>Out of the lanes</h1><div><p>This page does not exist.</p><p style="margin-top:1rem"><a class="btn" href="/">Back to the seven days</a></p></div></div>', index=False, fichier='404.html')
+    s = Site('coach', 'vevecoach.com', 'VeVe Coach', gabarit, theme='#07352e'); s.jour = d.jour
+    im = lambda n, x='loading="lazy"', cl='': f'<img{" class=" + cl if cl else ""} src="{s.a(n + ".webp")}" alt="" width="1300" height="867" {x}>'
+    lignes = lambda h: ''.join(f'<a class="lg" href="/programmes/{p["a"]}/"><div><{h} class="t">{p["t"]}</{h}><p>{p["qui"]}</p><p>{p["gain"]}</p></div>{im(p["img"])}</a>' for p in PROG)
+    bientot = '<div class="enc"><b>Bookings open soon</b><p>Dates and prices are not set yet, so there is nothing to pay or sign up for today. They will appear on this page first. In the meantime, the test and the drills are free.</p></div>'
+    s.page('/', 'VeVe Coach: one-to-one coaching for VeVe collectors', 'Coaching for VeVe collectors, from the first piece to the rarest mint. Four programmes, a free two-minute test and free drills to train on your own.', f'''<section class="hero"><div class="c"><h1>Collect like you train</h1><p>One-to-one coaching for VeVe collectors. A goal, a plan, and somebody to tell you when to stop.</p><div class="bs"><a class="b" href="/test/">Take the free test</a><a class="b w" href="/programmes/">See the programmes</a></div></div><img src="{s.a('hero.webp')}" width="2600" height="1393" alt="Master Splinter, Yoda and a golden cup on a running track, in front of giant letters spelling Coach and a setting sun"></section>
+<section class="s piste"><div class="c"><div class="tete"><h2>Pick your lane</h2><p>Four programmes, for four moments in a collector’s life. Each one ends with something written that you keep.</p></div><div class="prg">{lignes("h3")}</div></div></section>
+<section class="s"><div class="c"><div class="tete"><h2>How a session goes</h2><p>Same shape every time, so you always know where you are.</p></div><ol class="et"><li><b>Warm-up</b>You say what you want, and what annoys you. We pick one goal only.</li><li><b>Work</b>We open the Market and your collection together. You do the clicking, the coach asks the questions.</li><li><b>Cool-down</b>We write your plan: what to do this week, this month, and what to leave alone.</li></ol></div></section>
+<section class="s bleu"><div class="c duo">{im('test')}<div><h2>Where do you stand?</h2><p>Eight questions, two minutes. You get your level and the three things to work on first. Nothing to sign up for, nothing is sent anywhere.</p><div class="bs" style="margin-top:26px"><a class="b" href="/test/">Start the test</a></div></div></div></section>
+<section class="s"><div class="c duo"><div><h2>Six drills for tonight</h2><p>Short exercises you can do alone, on the sofa, with the app you already have.</p><div class="bs" style="margin-top:26px"><a class="b v" href="/drills/">Open the drills</a></div></div>{im('exos')}</div></section>
+<section class="s jade"><div class="c"><h2 style="margin-bottom:34px">What a coach will never do</h2><ul class="non"><li><b>Promise you money</b>Prices go down as well as up. We train your eye, not your hopes.</li><li><b>Ask for your password</b>Your account stays on your screen, in your hands.</li><li><b>Sell you a piece</b>A coach does not trade with the people they train.</li><li><b>Keep you for ever</b>The aim is that you no longer need one.</li></ul></div></section>''', ld=[s.website('One-to-one coaching for VeVe collectors.')])
+    s.page('/programmes/', 'VeVe coaching programmes: beginner, sets, mints, check-up', 'The four VeVe Coach programmes: First Lap for beginners, Set Builder, Mint Hunter and the Collection Check-up. What each covers and what you leave with.', f'<div class="piste"><div class="c pa"><h1 style="margin-bottom:40px">Programmes</h1><div class="prg">{lignes("h2")}</div></div></div><div class="c" style="padding-bottom:40px">{bientot}</div>', ld=[s.fil(('VeVe Coach', '/'), ('Programmes', '/programmes/'))])
+    for i, p in enumerate(PROG):
+        n = PROG[(i + 1) % 4]
+        s.page(f'/programmes/{p["a"]}/', f'{p["t"]}: a VeVe coaching programme', p['d'], f'''<div class="c pa"><h1>{p["t"]}</h1><p class="i">{p["qui"]} {p["gain"]}</p>{im(p["img"], "", "couv")}<div class="tx"><h2 style="margin-top:0">What we work on</h2><ol>{"".join(f"<li>{x}</li>" for x in p["f"])}</ol><h2>Before the session</h2><p>{p["av"]}</p></div>{bientot}<p style="font-weight:700"><a href="/programmes/{n["a"]}/">Next programme: {n["t"]}</a></p></div>''', image='https://vevecoach.com' + s.a(p['img'] + '.webp'), ld=[s.fil(('VeVe Coach', '/'), ('Programmes', '/programmes/'), (p['t'], f'/programmes/{p["a"]}/')), {'@context': 'https://schema.org', '@type': 'Service', 'name': f'{p["t"]}, VeVe coaching', 'description': p['d'], 'provider': {'@type': 'Organization', 'name': 'VeVe Coach'}}])
+    dd = {'p': [['Rookie', 'Good news: the biggest gains are still in front of you. Start with these three.', '/programmes/first-lap/', 'See the First Lap programme'], ['Contender', 'You have good reflexes, and a few habits that cost you. Work on these three first.', '/programmes/set-builder/', 'See the Set Builder programme'], ['Champion', 'You collect with a plan. These three details are what is left to polish.', '/programmes/mint-hunter/', 'See the Mint Hunter programme']], 'e': CONSEIL}
+    champs = ''.join(f'<fieldset{" class=on" if i == 0 else ""}><legend>{q}</legend><div class="rp">{"".join(f"""<button type="button" data-v="{v}">{r}</button>""" for v, r in enumerate(rs))}</div></fieldset>' for i, (q, rs) in enumerate(Q))
+    s.page('/test/', 'Free test: what kind of VeVe collector are you?', 'Eight quick questions about how you buy, sell and choose on VeVe. Get your level and the three things to work on first. Free, no sign-up.', f'''<div class="jade"><div class="c pa" style="min-height:760px"><h1 style="font-size:clamp(40px,4vw,60px);margin-bottom:26px">The two-minute test</h1><form id="test" data-d="{e(json.dumps(dd, ensure_ascii=False))}"><div class="cou" aria-hidden="true"><i></i></div>{champs}</form><div id="res" tabindex="-1"><p class="t" style="max-width:none"></p><p style="margin-top:16px"></p><ol></ol><div class="bs"><a class="b" href="/programmes/">Programmes</a><a class="b w" href="/drills/">Open the drills</a></div></div></div></div>'''.replace('<p class="t" style="max-width:none"></p><p style="margin-top:16px"></p>', '<div class="t"></div><p style="margin-top:16px"></p>'), scripts=('app.js',), ld=[s.fil(('VeVe Coach', '/'), ('Free test', '/test/'))])
+    s.page('/drills/', 'Six free drills to become a better VeVe collector', 'Six short exercises for VeVe collectors: wait before buying, read a listing, work out blind box odds, find the story in a mint number, and more.', f'<div class="c pa"><h1>Drills</h1><p class="i">Six exercises to do alone. Try one a day, and come back to the one you liked least.</p>{im("exos", "", "couv")}' + ''.join(f'<section class="ex"><h2>{t}</h2><div><ol>{"".join(f"<li>{x}</li>" for x in l)}</ol><p class="w">{w}</p></div></section>' for t, l, w in EX) + '</div>', image='https://vevecoach.com' + s.a('exos.webp'), ld=[s.fil(('VeVe Coach', '/'), ('Drills', '/drills/'))])
+    s.page('/about/', 'How VeVe Coach works, and what it will not do', 'How coaching works at VeVe Coach: what happens in a session, what you need, what it costs for now, and the rules every coach follows.', f'''<div class="c pa"><h1>How it works</h1><p class="i">A person looks at your collection with you, asks good questions, and helps you write a plan.</p><div class="tx"><h2>What you need</h2><p>A VeVe account and a screen to share. For the First Lap, not even the account.</p><h2>What it costs</h2><p>Nothing can be booked yet. When sessions open, the price will be shown here in full before you choose anything.</p><h2>The rules</h2><ul><li>No advice on what will go up. Nobody knows.</li><li>No access to your account, ever.</li><li>No buying from or selling to a client.</li><li>Your collection and your budget stay private.</li></ul><h2>Who is behind it</h2><p>An independent VeVe collector. The coach’s name and the terms of sale will be published before the first session is sold.</p></div></div>''')
+    s.page('/legal/', 'Legal and privacy | VeVe Coach', 'Who publishes VeVe Coach, who hosts it and what it does with your data.', f'''<div class="c pa"><h1>Legal and privacy</h1><div class="tx"><h2>Publisher</h2><p>vevecoach.com is published by a private individual, whose identity has been given to the hosting provider as the law allows. Nothing is sold on this site today. The seller’s details will be added before any sale.</p><h2>Hosting</h2><p>{HEBERGEUR}. Delivered through Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p><h2>Your data</h2><p>No account, no cookie, no visitor tracking of ours. Your answers to the test stay in your browser and are forgotten when you leave the page.</p></div></div>''')
+    s.page('/404/', 'Out of bounds | VeVe Coach', 'This page does not exist on VeVe Coach.', f'<div class="c pa"><h1>Out of bounds</h1><p class="i">This page does not exist. Back to the track.</p><div class="bs" style="margin-top:24px"><a class="b" href="/">Home</a></div>{im("test", "", "couv")}</div>', index=False, fichier='404.html')
     s.finir(d.jour)
