@@ -31,7 +31,7 @@ dict(p='2026-12-23', a='turtles-on-veve-in-numbers', d='2026-12-23', img='tortue
 dict(p='2026-12-23', a='veve-mints-that-never-moved', d='2026-12-23', img='mints', rub='Numbers', t='12.4 million mints, and four in ten have only ever had one owner', court='Four mints in ten have only ever had one owner',
  ch='We read the public blockchain records of 18,904 VeVe items. Collectors hold on more than you might think.',
  h='''<p>Every VeVe collectible and comic has a serial number, and each change of hands leaves a public trace. We went through 12,407,283 of them, from December 2021 to 16 July 2026.</p>
-<h2>What came out</h2><ul><li><b>5,044,317 mints</b> had a single owner over the whole period. That is 41% of everything.</li><li><b>1,388,218 mints</b> had been burned, mostly to craft something else. One in nine.</li><li><b>424,194 mints</b> had never left VeVe’s own stock.</li></ul>
+<h2>What came out</h2><ul><li><b>5,044,317 mints</b> had a single owner over the whole period. That is 41% of everything.</li><li><b>1,388,218 mints</b> had been burned, in crafts or as leftover copies. One in nine.</li><li><b>424,194 mints</b> had never left VeVe’s own stock.</li></ul>
 <h2>Why it matters</h2><p>When you see “9,999 copies”, that is not the number you could buy. Some were burned, some never sold, and a large share sits with people who have not moved them once.</p>
 <h2>The limits of the exercise</h2><p>The public records say when a mint moved between wallets, not at what price. They start in December 2021, so what happened in VeVe’s first year is not visible.</p>''',
  src=[('Our own count from public blockchain transfers, December 2021 to 16 July 2026', '')]),
