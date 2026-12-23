@@ -1,0 +1,20 @@
+# REV = commit de ce depot dont on prend boucle.sh et nginx.conf. Changer un reglage = nouveau commit, puis nouvelle REV ici et dans le service.
+services:
+  nginx:
+    image: 'nginx:1.28.3-alpine@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236'
+    restart: unless-stopped
+    entrypoint: ['sh', '-c', 'cd /srv/site; wget -q -T 20 -O b.neuf "https://raw.githubusercontent.com/Leonessa2/kiosque/$$REV/serveur/boucle.sh" && [ -s b.neuf ] && mv b.neuf boucle.sh; exec sh boucle.sh']
+    environment:
+      REV: 'b06bf9413dafab306e96848b2942f8483cfb59bf'
+    volumes:
+      - 'kiosque-site:/srv/site'
+    mem_limit: 128m
+    cpus: 0.5
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1/sante && [ -s /srv/site/courant/version.txt ]']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 90s
+volumes:
+  kiosque-site:
