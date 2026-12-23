@@ -36,7 +36,7 @@ def rendre(d):
     with open(os.path.join(RACINE, 'mints', 'mints.bin'), 'rb') as f:
         BIN = f.read()
     os.makedirs(os.path.join(s.out, 'd'), exist_ok=True)
-    shutil.copy(os.path.join(RACINE, 'mints', 'mints.bin'), os.path.join(s.out, 'd', 'mints.bin'))
+    shutil.copy(os.path.join(RACINE, 'mints', 'mints.bin'), os.path.join(s.out, 'd', 'mints-20260716.bin'))
 
     def table(uid):
         x = J[uid]; b = gzip.decompress(BIN[x[1]:x[1] + x[2]]); n = x[3]
