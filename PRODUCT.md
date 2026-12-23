@@ -12,27 +12,27 @@ Static HTML written by one Python build script (`construire.py`), run once a day
 
 ## Users
 
-Collectors of VeVe digital collectibles and digital comics, mostly on a phone, often checking for under a minute. English speakers on seven sites, French speakers on omifrance.fr.
+Collectors of VeVe digital collectibles and digital comics, mostly on a phone, often checking for under a minute. English on all sites but omifrance.fr; French also on vevetracker.com and veveguide.com.
 
 ## Product Purpose
 
-Eight small independent sites. Each answers ONE question that the others do not, from the same daily public catalogue (about 21,800 pieces, floor prices, record highs and lows, edition sizes, release dates).
+Seven independent sites with one role each, plus one waiting for its role.
 
-- vevetracker.com (Operate): what is my collection worth? Search, add, see the total at floor price. Kept in the reader's browser only.
-- vevemarket.com (Operate): is the market up or down? A floor index, breadth, price bands, licensors.
-- veveguide.com (Read/Operate): what can I buy with my budget? Real pieces under a chosen price.
-- vevenft.com (Read): what do I actually own? Plain explanation of VeVe NFTs, editions, chains, words.
-- vevecoach.com (Operate): am I ready for drop day? Daily drill built from the real catalogue, seven-day programme.
-- vevenews.com (Read): what happened today? A daily bulletin written from the data: releases, arrivals, records.
-- omifrance.fr (Operate, French): what is the OMI token worth and what is it for? Price, converter, plain explanations, risks.
-- vevemightys.com (Experience): the complete roll of the Mightys, with a personal checklist.
+- vevetracker.com (EN, FR): the story of one mint. Who held it, how often it moved, what its number refers to. A paid case file is described, orders are not open.
+- vevenews.com (EN): news about VeVe and its community. Own stories, drops, market climbers, official headlines.
+- omifrance.fr (FR): news about the OMI token. Own articles with sources, price, converter, risks.
+- vevemightys.com (EN): club for collectors of the Marvel Mightys. Album, club card, every figure.
+- veveguide.com (EN, FR): guides, in the order a collector needs them.
+- vevecoach.com (EN): coaching service. Four programmes, free test, free drills. Bookings are not open.
+- vevenft.com (EN): VeVe told from the NFT side. Ownership, chains, burned copies.
+- vevemarket.com: first version, role to be defined.
 
 ## Constraints
 
 - Independent fan sites, never presented as official. VeVe, Marvel, Disney and other marks belong to their owners. Every page says so.
 - Never financial advice. A floor price is an asking price, not a sale.
 - Honest data: a missing value stays missing; the date of the data is always visible.
-- Piece images are shown from VeVe's own addresses, never stored.
+- Catalogue images are shown from VeVe's own addresses. Only the montages (heroes, covers) and the cut-out Mightys figures are stored.
 - Sites do not link to each other. No invented members, testimonials or figures.
 - Each site has its own visual identity: type, colour, layout and voice differ.
 
