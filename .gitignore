@@ -1,0 +1,5 @@
+dist/
+donnees
+__pycache__/
+.impeccable/
+captures/
