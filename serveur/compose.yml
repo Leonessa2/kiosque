@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     entrypoint: ['sh', '-c', 'cd /srv/site; wget -q -T 20 -O b.neuf "https://raw.githubusercontent.com/Leonessa2/kiosque/$$REV/serveur/boucle.sh" && [ -s b.neuf ] && mv b.neuf boucle.sh; exec sh boucle.sh']
     environment:
-      REV: 'b06bf9413dafab306e96848b2942f8483cfb59bf'
+      REV: '81055cd83cb4943ad22f212cf0c5d0fd58b83de0'
     volumes:
       - 'kiosque-site:/srv/site'
     mem_limit: 128m

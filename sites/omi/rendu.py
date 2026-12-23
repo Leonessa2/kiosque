@@ -13,7 +13,7 @@ def pf(v, n=1):
     return f'{"+" if v > 0 else "−" if v < 0 else ""}{fr(abs(v), n)} %'
 
 
-def rosace(cx, cy, r, a, n, phases, coul, ep=1.1, pas=720):
+def rosace(cx, cy, r, a, n, phases, coul, ep=1.1, pas=300):
     """Rosace de billet de banque : la meme onde circulaire, repetee en se decalant."""
     s = ''
     for k in range(phases):
@@ -22,7 +22,7 @@ def rosace(cx, cy, r, a, n, phases, coul, ep=1.1, pas=720):
         for i in range(pas + 1):
             t = 2 * math.pi * i / pas
             q = r + a * math.sin(n * t + ph) * (0.72 + 0.28 * math.cos(3 * t))
-            pts.append(f'{cx + q * math.cos(t):.1f} {cy + q * math.sin(t):.1f}')
+            pts.append(f'{cx + q * math.cos(t):.0f} {cy + q * math.sin(t):.0f}')
         s += f'<path d="M{"L".join(pts)}Z"/>'
     return f'<g fill="none" stroke="{coul}" stroke-width="{ep}">{s}</g>'
 
@@ -31,7 +31,7 @@ def ruban(y, l, a, onde, n, coul, ep=1.1):
     s = ''
     for k in range(n):
         ph = math.pi * 2 * k / n
-        pts = [f'{x} {y + a * math.sin(x / onde + ph) * (0.55 + 0.45 * math.sin(x / (onde * 5.3))):.1f}' for x in range(0, l + 1, 8)]
+        pts = [f'{x} {y + a * math.sin(x / onde + ph) * (0.55 + 0.45 * math.sin(x / (onde * 5.3))):.1f}' for x in range(0, l + 1, 12)]
         s += f'<path d="M{"L".join(pts)}"/>'
     return f'<g fill="none" stroke="{coul}" stroke-width="{ep}">{s}</g>'
 
