@@ -70,6 +70,17 @@ class Site:
             with open(os.path.join(self.out, 'a', f), 'wb') as s:
                 s.write(b)
 
+    def dossier(self, nom):
+        """Copie un sous-dossier d'images ; renvoie {nom sans extension: adresse}."""
+        os.makedirs(os.path.join(self.out, 'a', nom), exist_ok=True); r = {}
+        for f in sorted(os.listdir(os.path.join(self.src, nom))):
+            with open(os.path.join(self.src, nom, f), 'rb') as x:
+                b = x.read()
+            with open(os.path.join(self.out, 'a', nom, f), 'wb') as x:
+                x.write(b)
+            r[f.rsplit('.', 1)[0]] = f'/a/{nom}/{f}?v={hashlib.sha256(b).hexdigest()[:8]}'
+        return r
+
     def a(self, f):
         return f'/a/{f}?v={self.v[f]}'
 

@@ -1,102 +1,83 @@
-import datetime as D, json, math, random
-from commun import *
+"""VeVe Mightys : le club de ceux qui collectionnent les Mightys."""
+import datetime as D, gzip, json, os
+from commun import RACINE, Site, argent, date_en, e, entier, HEBERGEUR, pluriel
 from donnees import NOM_RARETE, slug
+COUL = {'jaune': ('#ffcf24', '#1d1233'), 'rouge': ('#d9261c', '#ffffff'), 'bleu': ('#1463d6', '#ffffff'), 'menthe': ('#2fc98f', '#1d1233'), 'rose': ('#ff8ec4', '#1d1233'), 'orange': ('#ff8a1e', '#1d1233'), 'violet': ('#6a3de0', '#ffffff'), 'ciel': ('#6fd0ff', '#1d1233')}
+ORDRE = ['bleu', 'rouge', 'menthe', 'violet', 'orange', 'ciel', 'rose']
 
-NOM = 'VeVe Mightys'
-GRAINE = '<svg class="graine" viewBox="0 0 100 64" aria-hidden="true"><path d="M8 34C4 14 26 2 48 6c16 3 22 8 34 8 14 0 18 14 12 26-7 14-24 20-44 19C28 58 11 50 8 34z" fill="#5b1f14"/><path d="M8 34C4 14 26 2 48 6c16 3 22 8 34 8 14 0 18 14 12 26-7 14-24 20-44 19C28 58 11 50 8 34z" fill="none" stroke="#2c0c07" stroke-width="3"/><path d="M42 54c4-7 16-8 24-4" fill="none" stroke="#f7e4cf" stroke-width="5" stroke-linecap="round"/><path d="M22 18c8-6 18-6 26-4" fill="none" stroke="#a8604c" stroke-width="5" stroke-linecap="round"/></svg>'
 
-
-def gabarit(s, adresse, corps):
-    def l(u, t):
-        return f'<a href="{u}"{" aria-current=page" if u == adresse else ""}>{t}</a>'
-    return f'''<body>
-<a class="saut" href="#contenu">Skip to content</a>
-<header><div class="c"><a class="marque" href="/">VeVe Mightys</a><nav aria-label="Main">{l('/', 'The deck')}{l('/board/', 'Board of the week')}{l('/series/', 'Series')}{l('/about/', 'About')}</nav></div></header>
+def gabarit(s, a, corps):
+    l = lambda u, t: f'<a href="{u}"{" aria-current=page" if u == a else ""}>{t}</a>'
+    return f'''<body><a class="saut" href="#contenu">Skip to content</a>
+<header><div class="c"><a class="lg" href="/">Mightys Club</a><nav aria-label="Main">{l('/album/', 'My album')}{l('/series/', 'Series')}{l('/club-card/', 'Club card')}{l('/about/', 'About')}</nav></div></header>
 <main id="contenu">{corps}</main>
-<footer><div class="c"><p>A fan site about the Marvel Mightys collectibles on VeVe. It is not run, endorsed or sponsored by Marvel, VeVe or ECOMI. Characters, names and pictures © MARVEL and VeVe. Prices of {date_en(s.jour)}: floor prices, not advice.</p><nav aria-label="Footer">{l('/about/', 'About')}{l('/legal/', 'Legal and privacy')}</nav></div></footer>
+<footer><div class="c"><p>A fan club site about the Marvel Mightys on VeVe. It is not run or endorsed by Marvel, VeVe or ECOMI. Characters, names and pictures © MARVEL and VeVe. Floor prices of {date_en(s.jour)}, not advice.</p><nav aria-label="Footer">{l('/about/', 'About')}{l('/legal/', 'Legal and privacy')}</nav></div></footer>
 '''
 
 
 def rendre(d):
-    s = Site('mightys', 'vevemightys.com', NOM, gabarit, theme='#cf2319')
-    s.jour = d.jour
-    l = sorted((p for p in d.objets if p['marque'] == 'Marvel Mightys' and p['sorti']), key=lambda p: (p['date'], p['heure'] or '', p['serie'], p['nom'], p['id']))
+    s = Site('mightys', 'vevemightys.com', 'Mightys Club', gabarit, theme='#ffcf24'); s.jour = d.jour
+    fig = s.dossier('figures'); coul = json.load(open(os.path.join(s.src, 'couleurs.json')))
+    J = json.loads(gzip.open(os.path.join(RACINE, 'mints', 'index.json.gz')).read())
+    l = sorted((p for p in d.objets if 'mightys' in (p['serie'] + ' ' + p['nom']).lower() and 'jaxx' not in p['nom'].lower() and p['sorti'] and p['image']), key=lambda p: (p['date'], p['serie'], p['nom']))
     pris, series = set(), {}
     for i, p in enumerate(l, 1):
-        p['no'] = i
-        a = slug(p['nom'])
-        if a in pris:
-            a = f'{a}-{slug(p["serie"].replace("Marvel Mightys", ""))}'
-        if a in pris:
-            a = f'{a}-{i}'
-        pris.add(a)
-        p['a'] = a
-        series.setdefault(p['serie'], []).append(p)
-    nom_s = {n: (n.replace('Marvel Mightys - ', '').replace(' Mightys', '').strip() or n) for n in series}
-    coul = {n: f'var(--c{i % 7})' for i, n in enumerate(series)}
-    lien_s = {}
-    for n in series:
-        lien_s[n] = f'/series/{slug(nom_s[n])}/'
+        c = p['id'][:8]; a = slug(p['nom']); a = a if a not in pris else f'{a}-{i}'; pris.add(a)
+        p.update(no=i, a=a, c=c, img=fig.get(c, p['image']), k=coul.get(c, ORDRE[i % 7])); series.setdefault(p['serie'], []).append(p)
+    N = len(l); ns = {n: (n.replace('Marvel Mightys - ', '').replace('Mightys Series 1', '').replace(' Mightys', '').replace(' - Adam Warlock', ': Adam Warlock').strip()) for n in series}
+    ls = {n: f'/series/{slug(ns[n])}/' for n in series}; ks = {n: ORDRE[i % 7] for i, n in enumerate(series)}
+    cout = lambda v: sum(p['floor'] or 0 for p in v)
+    im = lambda p, alt='', x='loading="lazy"': f'<img src="{e(p["img"])}" alt="{e(alt)}" {x}>'
+    total = cout(l)
 
-    def carte(p, ancre=True, prio=False):
-        return f'<div class="carte" style="--k:{coul[p["serie"]]}" data-c="{p["id"][:8]}" data-n="{p["no"]}" data-p="{p["floor"] or 0}" data-t="{p["tirage"] or 0}" data-s="{slug(p["serie"])}"><span class="no">{p["no"]}</span>' + (f'<a class="cadre" href="/card/{p["a"]}/">' if ancre else '<div class="cadre">') + f'<img class="im" src="{e(p["image"])}" alt="" {"" if prio else "loading=lazy "}width="330" height="400"><span class="nom">{e(p["nom"])}</span>' + ('</a>' if ancre else '</div>') + f'{GRAINE}<div class="bas"><span>{argent(p["floor"]) if p["floor"] else "no floor"}</span><button class="haric" type="button" aria-pressed="false" aria-label="I have {e(p["nom"])}, number {p["no"]}">I have it</button></div></div>'
-    assert len({p['id'][:8] for p in l}) == len(l)
-    total = sum(p['floor'] or 0 for p in l)
-    # la main d'ouverture : cinq cartes tres repandues, de series differentes
-    main, vus = [], set()
-    for p in sorted(l, key=lambda p: -(p['tirage'] or 0)):
-        if p['serie'] not in vus and p['image'].endswith('webpFull.webp'):
-            vus.add(p['serie'])
-            main.append(p)
-        if len(main) == 5:
-            break
-    main.sort(key=lambda p: p['no'])
-    ev = ''.join(f'<a class="carte" href="/card/{p["a"]}/" style="--k:{coul[p["serie"]]};--r:{(k - 2) * 6}deg;--y:{abs(k - 2) ** 2 * 7}px;text-decoration:none"><span class="no">{p["no"]}</span><span class="cadre"><img class="im" src="{e(p["image"])}" alt="" width="330" height="400"><span class="nom">{e(p["nom"])}</span></span></a>' for k, p in enumerate(main))
-    opt = ''.join(f'<option value="{slug(n)}">{e(nom_s[n])} ({len(v)})</option>' for n, v in sorted(series.items(), key=lambda t: nom_s[t[0]].lower()))
+    def rayon(n, h='h3'):
+        v = series[n]
+        return f'<section class="ray k {ks[n]}" style="--n:{len(v)}"><div class="h"><{h}><a href="{ls[n]}">{e(ns[n])}</a></{h}><span>{pluriel(len(v), "figure")}, {argent(cout(v))} for all</span></div><div class="etg">{"".join(f"""<a href="/mighty/{p["a"]}/" aria-label="{e(p["nom"])}">{im(p)}</a>""" for p in v)}</div></section>'
+    # la figurine de la semaine : elle change chaque lundi, sans tirage au sort
+    lundi = d.jour - D.timedelta(days=d.jour.weekday()); grands = [p for p in l if p['c'] in fig]
+    sem = grands[(lundi.toordinal() // 7 * 31) % len(grands)]
+    def histoire(p):
+        r = f'Released on {date_en(p["date"])} in the {ns[p["serie"]]} set, {entier(p["tirage"])} made.'
+        return r
+    anniv = sorted(series, key=lambda n: ((series[n][0]['date'].replace(year=d.jour.year) - d.jour).days) % 365)[:3]
+    def fete(n):
+        q = series[n][0]['date']; an = d.jour.year + (1 if q.replace(year=d.jour.year) < d.jour else 0)
+        return f'<a class="k {ks[n]}" href="{ls[n]}"><b>{date_en(q, False)}</b><span style="font-weight:700">{e(ns[n])} turns {an - q.year}</span>{im(series[n][0])}</a>'
+    RG = [('Recruit', 'Your first figure', '4af8ec82'), ('Sidekick', '10 figures', '9d25ee7b'), ('Hero', '25 figures', '796348ff'), ('Champion', '50 figures', 'febf96ab'), ('Mighty', f'All {N}', '28ed3953')]
+    rangs = '<ul class="gr">' + ''.join(f'<li data-r="{a}"><img src="{fig[c]}" alt="" loading="lazy"><b>{a}</b>{b}</li>' for a, b, c in RG) + '</ul>'
+    s.page('/', 'VeVe Mightys Club: every Marvel Mightys figure in one album', f'The club for collectors of the Marvel Mightys on VeVe: all {N} figures in {len(series)} series, an album to fill, a club card, and what is left to find.', f'''<section class="hero"><div class="c"><h1>Small heroes. Big shelves.</h1><p>The club for everyone who collects the Mightys on VeVe. {N} figures, {len(series)} series, one album to fill.</p><div class="bs"><a class="b" href="/album/">Open my album</a><a class="b w" href="/club-card/">Make my club card</a></div></div><img src="{s.a('hero.webp')}" width="2800" height="1180" alt="A crowd of Marvel Mightys figures standing on and around the word Mightys"></section>
+<section class="sem k {sem['k'] if sem['k'] != 'jaune' else 'rouge'}"><div class="c"><div style="padding:50px 0"><h2>Mighty of the week</h2><p class="t nom">{e(sem['nom'])}</p><p>{histoire(sem)}</p><div class="bs"><a class="b" href="/mighty/{sem['a']}/">Meet this one</a></div></div><div class="g">{im(sem, sem['nom'], '')}</div></div></section>
+<section class="s k blanc"><div class="c"><div class="tete"><h2>The whole team, shelf by shelf</h2><p>Every series in the order it came out. One of each would cost {argent(total)} at today’s floor prices. Tap a figure to meet it.</p></div><div class="rs">{''.join(rayon(n) for n in series)}</div></div></section>
+<section class="s k bleu"><div class="c"><div class="tete"><h2>Climb the ranks</h2><p>Tick the figures you have in your album. Your rank goes on your club card, ready to show off.</p></div>{rangs}<div class="bs"><a class="b w" href="/album/">Start ticking</a></div></div></section>
+<section class="s"><div class="c"><div class="tete"><h2>Next birthdays</h2><p>Each series has its own release day. These three come next.</p></div><div class="ann">{''.join(fete(n) for n in anniv)}</div></div></section>''', ld=[s.website(f'Fan club for the Marvel Mightys on VeVe, with all {N} figures.')])
 
-    def liste_series(x):
-        return '<ul class="series">' + ''.join(f'<li><a href="{lien_s[n]}" style="--k:{coul[n]}">{e(nom_s[n])}<span>{pluriel(len(v), "card")}</span></a></li>' for n, v in x) + '</ul>'
-    desc = f'All {len(l)} Marvel Mightys on VeVe, numbered by release, with price, edition size and a checklist of the ones you own.'
-    s.page('/', f'Marvel Mightys on VeVe: the full list of {len(l)}, with checklist', desc, f'''<div class="c entree"><div><h1>The whole Mightys deck</h1><p>{len(l)} small heroes and villains, numbered in the order they reached VeVe. Put a bean on the ones you have and see what is left to find.</p><div class="boutons"><a class="btn" href="#deck">Mark my cards</a><a class="btn nu" href="/board/">Play this week’s board</a></div></div><div class="main">{ev}</div></div>
-<div class="outils" id="deck"><div class="c"><output>0 of {len(l)}<small>The full deck costs {argent(total)} at floor price</small></output><label>Series <select id="serie"><option value="">All</option>{opt}</select></label><label>Show <select id="montrer"><option value="tout">Everything</option><option value="moi">Mine</option><option value="reste">Missing</option></select></label><label>Order <select id="tri"><option value="no">By number</option><option value="bas">Cheapest first</option><option value="haut">Most expensive first</option><option value="rare">Rarest first</option></select></label></div></div>
-<div class="c"><ul class="jeu">{''.join(f"<li>{carte(p)}</li>" for p in l)}</ul><p class="rien" hidden>No card matches. Change the series or show everything.</p>
-<section><h2>The {len(series)} series</h2>{liste_series(series.items())}</section></div>''', scripts=['app.js'], ld=[s.website(desc), {'@context': 'https://schema.org', '@type': 'ItemList', 'name': 'Marvel Mightys on VeVe', 'numberOfItems': len(l), 'itemListElement': [{'@type': 'ListItem', 'position': p['no'], 'name': p['nom'], 'url': f'https://vevemightys.com/card/{p["a"]}/'} for p in l]}])
+    cases = ''.join(f'<h2 style="margin:56px 0 20px;font-size:38px">{e(ns[n])}</h2><div class="alb">' + ''.join(f'<button type="button" class="fg {p["k"]}" aria-pressed="false" data-c="{p["c"]}" data-p="{p["floor"] or 0}"><img src="{e(p["img"])}" alt="" loading="lazy">{e(p["nom"])}<small>{argent(p["floor"]) if p["floor"] else "Nobody selling"}</small></button>' for p in v) + '</div>' for n, v in series.items())
+    s.page('/album/', f'My Mightys album: tick the {N} figures you own', f'An album of all {N} Marvel Mightys on VeVe. Tap the ones you own to colour them in, see your rank and what the missing ones cost today.', f'''<div class="c" style="padding-top:36px"><h1>My album</h1><p style="margin:16px 0 26px;font-size:21px;max-width:34em">Tap a shadow when the figure is yours. The album stays in this browser; copy the link to show it, or to keep a backup.</p><p id="autre" hidden style="background:#fff;border-radius:16px;padding:16px 20px;margin-bottom:20px;font-weight:700">You are looking at a shared album. <button class="b" id="mien" type="button" style="min-height:44px;margin-left:12px">Open mine</button></p></div>
+<div class="c"><div class="bar"><div class="x"><span><b id="nb">0 of {N}</b></span><span>Rank: <span id="rg">Newcomer</span></span><span id="rs"></span><button type="button" id="lien">Copy my link</button></div><i></i></div><div id="album" style="padding-bottom:90px">{cases}</div></div>''', scripts=('app.js',), ld=[s.fil(('Mightys Club', '/'), ('My album', '/album/'))])
 
-    for i, p in enumerate(l):
-        h = [(j, v) for j, v in d.series.get(p['id'], []) if v]
-        g = ''
-        if len(h) > 5:
-            a, b = D.date.fromisoformat(h[0][0]), d.jour
-            nj = (b - a).days or 1
-            pts = [((D.date.fromisoformat(j) - a).days, v) for j, v in h]
-            lo, hi = min(v for _, v in pts), max(v for _, v in pts)
-            la, lb = math.log(lo), math.log(hi)
-            Y = lambda v: 12 + (lb - math.log(v)) / ((lb - la) or 1) * 176
-            t, py = '', None
-            for x, v in pts:
-                X = x / nj * 1000
-                t += (f'{X:.1f},{py:.1f} ' if py is not None else '') + f'{X:.1f},{Y(v):.1f} '
-                py = Y(v)
-            t += f'1000,{py:.1f}'
-            g = f'<div class="graf"><h2>Floor price since {date_en(a)}</h2><div class="z" tabindex="0" role="group" aria-label="Floor price over time, from {argent(lo)} to {argent(hi)}. Use the arrow keys to read a date."><svg viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><polyline points="{t}" fill="none" stroke="#1c1033" stroke-width="2.6" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><span class="l" style="top:6%">{argent(hi)}</span>' + (f'<span class="l" style="top:94%">{argent(lo)}</span>' if hi > lo else '') + f'<div class="cur"></div><div class="bulle"></div></div><div class="ax"><span>{date_en(a)}</span><span>Today</span></div></div><script type="application/json" id="hist">{json.dumps(dict(a=a.isoformat(), b=b.isoformat(), p=pts), separators=(",", ":"))}</script>'
-        freres = [q for q in series[p['serie']] if q is not p]
-        rang = sorted((q['tirage'] or 1e9) for q in l).index(p['tirage'] or 1e9) + 1
-        prev, suiv = l[i - 1], l[(i + 1) % len(l)]
-        f = [('Floor today', argent(p['floor']) if p['floor'] else 'None', ''), ('Copies', entier(p['tirage']), f'{rang} of {len(l)} by scarcity'), ('Rarity', NOM_RARETE[p['rarete']], ''), ('Store price', argent(p['boutique']), 'blind box' if p['boite'] else ''), ('Record high', argent(p['ath']), date_en(D.date.fromisoformat(p['ath_date'])) if p['ath_date'] else ''), ('Record low', argent(p['atl']), date_en(D.date.fromisoformat(p['atl_date'])) if p['atl_date'] else '')]
-        faits = '<dl class="faits">' + ''.join(f'<div><dt>{a}</dt><dd>{b}{f"<small>{c}</small>" if c else ""}</dd></div>' for a, b, c in f) + '</dl>'
-        s.page(f'/card/{p["a"]}/', f'{p["nom"]}: Marvel Mightys No. {p["no"]} on VeVe', f'{p["nom"]}, number {p["no"]} of the Marvel Mightys. {entier(p["tirage"])} copies, {NOM_RARETE[p["rarete"]]}, floor price {argent(p["floor"])} on {date_en(d.jour)}, released {date_en(p["date"])}.', f'''<div class="c"><div class="fiche">{carte(p, False, True).replace('alt=""', f'alt="{e(p["nom"])}, Marvel Mightys collectible"', 1)}<div><h1>{e(p['nom'])}</h1><p style="font-size:1.25rem;margin-top:1rem">Number {p['no']} in the deck, released on {date_en(p['date'])} in the series <a href="{lien_s[p['serie']]}">{e(nom_s[p['serie']])}</a>.</p>{faits}<div class="boutons"><a class="btn" href="{e(p['lien'])}" rel="noopener">See it on VeVe</a></div>{g}</div></div>
-{f'<section><h2>From the same series</h2><ul class="jeu" style="padding-top:0">' + ''.join(f"<li>{carte(q)}</li>" for q in freres) + '</ul></section>' if freres else ''}<div class="voisins"><a class="btn nu" href="/card/{prev['a']}/">No. {prev['no']}, {e(prev['nom'])}</a><a class="btn nu" href="/card/{suiv['a']}/">No. {suiv['no']}, {e(suiv['nom'])}</a></div></div>'''.replace('class="jeu"', 'class="jeu simple"'), scripts=['app.js'], ld=[s.fil(('The deck', '/'), (nom_s[p['serie']], lien_s[p['serie']]), (p['nom'], f'/card/{p["a"]}/'))])
-    s.page('/series/', f'The {len(series)} Marvel Mightys series on VeVe', f'Every Marvel Mightys series released on VeVe, from {nom_s[l[0]["serie"]]} in {l[0]["date"].year} to {nom_s[l[-1]["serie"]]} in {l[-1]["date"].year}.', f'<div class="c pg"><h1>{len(series)} series</h1><p>In the order they came out, from {e(nom_s[l[0]["serie"]])} in {l[0]["date"].year} to {e(nom_s[l[-1]["serie"]])} in {l[-1]["date"].year}.</p></div><div class="c">{liste_series(series.items())}</div>', ld=[s.fil(('The deck', '/'), ('Series', '/series/'))])
+    s.page('/series/', f'The {len(series)} Marvel Mightys series on VeVe, with what each set costs', f'All {len(series)} Mightys series on VeVe in release order: how many figures, what the full set costs today, and which ones are hardest to find.', f'''<div class="c" style="padding-top:36px;padding-bottom:80px"><h1>Every series</h1><p style="margin:16px 0 36px;font-size:21px;max-width:34em">From Thor in June 2022 to the latest arrivals.</p><div class="rs">{''.join(rayon(n, 'h2') for n in series)}</div></div>''', ld=[s.fil(('Mightys Club', '/'), ('Series', '/series/'))])
     for n, v in series.items():
-        c = sum(p['floor'] or 0 for p in v)
-        s.page(lien_s[n], f'Marvel Mightys, {nom_s[n]}: {pluriel(len(v), "card")} and prices', f'The {nom_s[n]} series of Marvel Mightys on VeVe: {pluriel(len(v), "collectible")} released from {date_en(v[0]["date"])}, {argent(c)} for all of them at floor price.', f'<div class="c pg"><h1>{e(nom_s[n])}</h1><p>{pluriel(len(v), "card")}, released {"on" if v[0]["date"] == v[-1]["date"] else "from"} {date_en(v[0]["date"])}. {"All of them together cost" if len(v) > 1 else "It costs"} {argent(c)} at floor price today.</p></div><div class="c"><ul class="jeu simple" style="padding-top:.6rem">{"".join(f"<li>{carte(p)}</li>" for p in v)}</ul><p style="padding-top:2rem"><a class="btn nu" href="/series/">All series</a></p></div>', scripts=['app.js'], ld=[s.fil(('The deck', '/'), ('Series', '/series/'), (nom_s[n], lien_s[n]))])
-    # la planche de la semaine : la meme pour tout le monde
-    an, sem, _ = d.jour.isocalendar()
-    abord = [p for p in l if p['floor'] and p['floor'] <= 60 and (p['tirage'] or 0) >= 300]
-    pl = random.Random(f'{an}-{sem}').sample(sorted(abord, key=lambda p: p['id']), 9)
-    lundi = d.jour - D.timedelta(d.jour.weekday())
-    s.page('/board/', 'Mightys board of the week: nine cards to find', 'A new board of nine Marvel Mightys every Monday, the same for every collector. Mark the ones you own and complete a line.', f'<div class="c pg"><h1>Board of the week</h1><p>Nine cards, the same for everyone, from {date_en(lundi, False)} to {date_en(lundi + D.timedelta(6), False)}. How many do you already have? Three in a row is a line. Nine is a full board.</p></div><div class="outils" style="position:static;margin:1rem 0 1.4rem"><div class="c"><output>0 of 9</output></div></div><div class="c"><ul class="table9">{"".join(f"<li>{carte(p, True, True)}</li>" for p in pl)}</ul><section class="prose"><h2>How to play</h2><p>Put a bean on the cards you own. Compare your board with a friend’s, or set yourself the goal of finishing a line before Sunday. Boards only use cards that cost $60 or less, so that nobody is out of the game.</p></section></div>', scripts=['app.js'], ld=[s.fil(('The deck', '/'), ('Board of the week', '/board/'))])
-    s.page('/about/', 'About VeVe Mightys, the fan site', 'What the Mightys are, how the numbers are given, and where your checklist is stored.', f'''<div class="c pg"><h1>About the deck</h1></div><div class="c prose"><h2>What are the Mightys?</h2><p>A line of small, big-headed Marvel figures made for VeVe, the digital collectibles app. The first ones came out on {date_en(l[0]['date'])}, and there are {len(l)} so far.</p><h2>Who gave them numbers?</h2><p>We did. VeVe does not number them. The number is the order of release; pieces released on the same day follow in alphabetical order by series and name. A new Mighty always goes to the end of the deck.</p><h2>Where is my checklist?</h2><p>In your browser, on this device. No account, nothing sent anywhere. If you clear your browsing data, the beans go too.</p><h2>The prices</h2><p>They are floor prices, the lowest asked on the VeVe Market, refreshed once a day. A piece can sell for less, for more, or not at all.</p></div>''')
-    s.page('/legal/', 'Legal and privacy | VeVe Mightys', 'Publisher, hosting and privacy.', f'<div class="c pg"><h1>Legal and privacy</h1></div><div class="c prose"><h2>Publisher</h2><p>vevemightys.com is a fan site published by a private individual without any commercial aim. The hosting provider knows who they are, as the law requires.</p><h2>Hosting</h2><p>{HEBERGEUR}. Delivery by Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p><h2>Rights</h2><p>Marvel characters, names and artwork are © MARVEL. The collectibles are made by VeVe under licence. This site has no link with either of them, stores none of their pictures and sells nothing.</p><h2>Privacy</h2><p>No account, no cookies, no advertising, no statistics script. Your checklist stays in your browser. Pictures are loaded from VeVe’s servers, which see your IP address.</p></div>', index=False)
-    s.page('/404/', 'Missing card | VeVe Mightys', 'This page does not exist.', '<div class="c pg"><h1>This card is missing</h1><p>Even from the full deck.</p><p><a class="btn" href="/">Back to the deck</a></p></div>', index=False, fichier='404.html')
+        rare = min(v, key=lambda p: p['tirage'] or 9e9); cher = max(v, key=lambda p: p['floor'] or 0)
+        t = f'{len(v)} figures, released {"on " + date_en(v[0]["date"])}. ' if len(v) > 1 else f'One figure, released on {date_en(v[0]["date"])}. '
+        t += f'The rarest is {e(rare["nom"])}, with {entier(rare["tirage"])} made. The most expensive today is {e(cher["nom"])}, from {argent(cher["floor"])}.' if len(v) > 1 else f'{entier(rare["tirage"])} were made.'
+        cartes = ''.join(f'<a class="k {p["k"]}" href="/mighty/{p["a"]}/" style="border-radius:24px;padding:22px;text-decoration:none;text-align:center;display:block"><img src="{e(p["img"])}" alt="" loading="lazy" style="height:240px;width:100%;object-fit:contain;margin-bottom:14px"><h3>{e(p["nom"])}</h3><p style="font-weight:600;margin-top:6px">{NOM_RARETE.get(p["rarete"], "")}, {entier(p["tirage"])} made<br>{"From " + argent(p["floor"]) if p["floor"] else "Nobody selling today"}</p></a>' for p in v)
+        s.page(ls[n], f'{ns[n]} Mightys: the full set on VeVe, {argent(cout(v))} today', f'The {ns[n]} Mightys on VeVe: {pluriel(len(v), "figure")}, {argent(cout(v))} for the full set at floor price on {date_en(d.jour)}.', f'''<div class="c" style="padding-top:36px;padding-bottom:80px"><h1>{e(ns[n])}</h1><p style="margin:16px 0 36px;font-size:21px;max-width:36em">{t} The full set costs {argent(cout(v))} at floor price.</p><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px">{cartes}</div></div>''', ld=[s.fil(('Mightys Club', '/'), ('Series', '/series/'), (ns[n], ls[n]))])
+    for i, p in enumerate(l):
+        y = J.get(p['id']); av, ap = l[i - 1], l[(i + 1) % N]; f = [('Rarity', NOM_RARETE.get(p['rarete'], '')), ('Made', entier(p['tirage'])), ('Cheapest today', argent(p['floor']) if p['floor'] else 'None for sale'), ('Highest floor ever', argent(p['ath']))]
+        x = ''
+        if y and y[4] > y[5]:
+            so = y[4] - y[5]; x = f'Of the {so:,} that reached collectors, {round(100 * y[6] / so)}% had never changed hands by July 2026.' + (f' Number {y[9]} is the great traveller: {y[8]} owners.' if y[8] > 2 else '')
+        s.page(f'/mighty/{p["a"]}/', f'{p["nom"]} Mightys on VeVe: price, edition size and history' if p['a'] == slug(p['nom']) else f'{p["nom"]} Mightys ({ns[p["serie"]]}) on VeVe: price and edition size', f'{p["nom"]}, number {p["no"]} of the {N} Marvel Mightys on VeVe: {entier(p["tirage"])} made, {"from " + argent(p["floor"]) + " today" if p["floor"] else "none for sale today"}, {ns[p["serie"]]} series.', f'''<section class="un k {p['k']}"><div class="c"><div class="im"><span class="no" aria-hidden="true">{p['no']}</span>{im(p, p['nom'] + ', Mightys figure', '')}</div><div><h1>{e(p['nom'])}</h1><p style="font-size:21px;margin-top:16px">Mighty number {p['no']} of {N}. {histoire(p)} {x}</p><dl class="fx">{''.join(f'<div><dt>{a}</dt><dd>{b}</dd></div>' for a, b in f)}</dl><div class="bs"><button type="button" class="b" id="jai" data-c="{p['c']}" aria-pressed="false">I have this one</button><a class="b w" href="{e(p['lien'])}" rel="noopener">See it on VeVe</a></div></div></div></section>
+<section class="s k blanc"><div class="c"><h2 style="margin-bottom:30px">Same series</h2><div class="rs">{rayon(p['serie'])}</div><p class="pn" style="margin-top:26px"><a href="/mighty/{av['a']}/">Previous: {e(av['nom'])}</a><a href="/mighty/{ap['a']}/">Next: {e(ap['nom'])}</a></p></div></section>''', scripts=('app.js',), image=f'https://vevemightys.com{p["img"]}' if p['img'].startswith('/') else p['img'], ld=[s.fil(('Mightys Club', '/'), (ns[p['serie']], ls[p['serie']]), (p['nom'], f'/mighty/{p["a"]}/'))])
+    opts = ''.join(f'<option value="{p["c"]}" data-i="{e(p["img"])}" data-k="{p["k"]}"{" selected" if p["c"] == "ad1dc02e" else ""}>{e(p["nom"])}</option>' for p in sorted(grands, key=lambda p: p['nom']))
+    s.page('/club-card/', 'Mightys Club card: make yours and download it', 'Make your own Mightys Club card: your name, your favourite Marvel Mightys figure, your rank and how many you have. Free, made in your browser.', f'''<section class="s k violet" style="padding-top:40px"><div class="c car"><div><h1>Your club card</h1><p style="font-size:21px;margin-top:16px;max-width:28em">Pick your favourite. The rank comes from your album. Nothing leaves your browser.</p><form><label>Name on the card<input type="text" id="nom" maxlength="22" autocomplete="off"></label><label>Favourite Mighty<select id="fav">{opts}</select></label><div class="bs" style="margin-top:6px"><button class="b w" id="png" type="button">Download my card</button></div></form></div><canvas id="carte" width="1200" height="756" role="img" aria-label="Preview of your club card" data-t="{N}" data-c='{json.dumps(COUL)}'></canvas></div></section>
+<section class="s"><div class="c"><div class="tete"><h2>The five ranks</h2><p>Your current rank has the dark frame. <a href="/album/">Tick more figures</a> to move up.</p></div>{rangs}</div></section>''', scripts=('app.js',), ld=[s.fil(('Mightys Club', '/'), ('Club card', '/club-card/'))])
+    s.page('/about/', 'About the Mightys Club and the Marvel Mightys on VeVe', 'What the Marvel Mightys are, which figures the club counts, where the prices come from and how your album is kept.', f'''<div class="c" style="padding-top:36px;padding-bottom:90px"><div class="pr"><h1>About the club</h1>
+<h2>What is a Mighty?</h2><p>A small, big-headed 3D figure of a Marvel character, sold as a numbered digital collectible in the VeVe app. The first six, all from Thor’s world, came out on 29 June 2022.</p>
+<h2>What the club counts</h2><p>Every released figure with Mightys in its name or in the name of its series: {N} today. The count updates by itself when VeVe releases more.</p>
+<h2>Where the numbers come from</h2><p>Edition sizes and floor prices come from VeVe’s public catalogue, read once a day. A floor is the lowest asking price, not a value. Ownership history comes from the public blockchain records, from December 2021 to 16 July 2026.</p>
+<h2>Your album</h2><p>It is saved in your browser only. If you clear your browsing data, it goes too, so keep a copy of your link.</p>
+<h2>Joining</h2><p>There is nothing to pay and nothing to sign up for. Fill the album, make the card, show it to other collectors.</p></div></div>''')
+    s.page('/legal/', 'Legal and privacy | Mightys Club', 'Who publishes the Mightys Club site, who hosts it, and what it does with your data.', f'''<div class="c" style="padding-top:36px;padding-bottom:90px"><div class="pr"><h1>Legal and privacy</h1><h2>Publisher</h2><p>vevemightys.com is published on a non-professional basis by a private individual, whose identity has been given to the hosting provider as the law allows.</p><h2>Hosting</h2><p>{HEBERGEUR}. Delivered through Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p><h2>Independence</h2><p>This is a fan site. It is not run, endorsed or sponsored by Marvel, VeVe or ECOMI. Characters, names and pictures belong to their owners.</p><h2>Your data</h2><p>No account, no cookie, no visitor tracking of ours. Your album and your card stay in your browser.</p></div></div>''')
+    s.page('/404/', 'Page not found | Mightys Club', 'This page does not exist on the Mightys Club site.', f'''<section class="un k rouge"><div class="c"><div class="im"><img src="{fig['6423ffc0']}" alt="Cosmo"></div><div><h1>Cosmo looked everywhere</h1><p style="font-size:21px;margin-top:16px">There is nothing at this address.</p><div class="bs"><a class="b w" href="/">Back to the club</a></div></div></div></section>''', index=False, fichier='404.html')
     s.finir(d.jour)
