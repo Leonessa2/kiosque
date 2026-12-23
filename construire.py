@@ -18,4 +18,8 @@ if __name__ == '__main__':
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
         m.rendre(d)
+        # chaque site a ses propres modules : on oublie ceux du precedent
+        dossier = sys.path.pop(0)
+        for n in [n for n, x in sys.modules.items() if (getattr(x, '__file__', None) or '').startswith(dossier + os.sep)]:
+            del sys.modules[n]
     print(f'{time.time() - t:.0f} s')

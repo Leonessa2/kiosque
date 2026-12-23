@@ -1,191 +1,77 @@
+"""VeVe News: the news of VeVe and its collectors, in English."""
 import datetime as D
 from collections import defaultdict
+from email.utils import format_datetime
 from commun import *
 from donnees import NOM_RARETE, RARETES
-
+from articles import A
 NOM = 'VeVe News'
-FLECHE = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 10h13M10 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.8"/></svg>'
-FLECHE_G = FLECHE.replace('<svg', '<svg style="transform:scaleX(-1)"')
-METHODE = {'WAITLIST': 'by waitlist', 'AUCTION': 'at auction', 'CRAFT': 'by crafting', 'RESERVATION': 'by reservation'}
 
 
-def gabarit(s, adresse, corps):
-    def l(u, t):
-        return f'<a href="{u}"{" aria-current=page" if u == adresse else ""}>{t}</a>'
-    tete, _, suite = corps.partition('<!--fin-tete-->')
+def gabarit(s, a, corps):
+    l = lambda u, t: f'<a href="{u}"{" aria-current=page" if u == a else ""}>{t}</a>'
     return f'''<body>
 <a class="saut" href="#contenu">Skip to content</a>
-<div class="bande"><header><div class="c"><a class="marque" href="/">VeVe News</a><nav aria-label="Main">{l('/', 'Today')}{l('/upcoming/', 'Upcoming')}{l('/archive/', 'Past days')}</nav></div></header></div>
-<main id="contenu"><div class="bande">{tete}</div>{suite}</main>
-<footer><div class="c"><p>VeVe News is an independent bulletin, written automatically every day from the public VeVe catalogue. It is not run by VeVe or ECOMI. Names and pictures belong to their owners. Prices are asking prices, not advice.</p><nav aria-label="Footer">{l('/about/', 'How it is written')}<a href="/feed.xml">RSS feed</a>{l('/legal/', 'Legal and privacy')}</nav></div></footer>
+<header><div class="c"><a class="m" href="/">VeVe<b>News</b></a><nav aria-label="Main">{l('/stories/', 'Stories')}{l('/drops/', 'Drops')}{l('/market/', 'Market')}{l('/wire/', 'Official posts')}</nav></div></header>
+<main id="contenu">{corps}</main>
+<footer><div class="c"><p>VeVe News is an independent site written by collectors. It is not run or endorsed by VeVe or ECOMI. Cover pictures are montages made with VeVe collectibles, © their owners. Prices are asking prices read once a day in VeVe’s public catalogue, not advice.</p><nav aria-label="Footer">{l('/about/', 'About')}<a href="/feed.xml">RSS feed</a>{l('/legal/', 'Legal and privacy')}</nav></div></footer>
 '''
 
 
-def liste(l):
-    l = list(l)
-    return l[0] if len(l) == 1 else ', '.join(l[:-1]) + ' and ' + l[-1]
-
-
-def prix(l):
-    v = sorted({p['boutique'] for p in l if p['boutique']})
-    return '' if not v else argent(v[0]) if len(v) == 1 else f'{argent(v[0])} to {argent(v[-1])}'
-
-
-def tirages(l):
-    v = sorted({p['tirage'] for p in l if p['tirage']})
-    return '' if not v else f'{v[0]:,}' if len(v) == 1 else f'{v[0]:,} to {v[-1]:,}'
-
-
-def groupes(l):
-    """Objets par marque ; comics par editeur."""
-    g = defaultdict(list)
-    for p in l:
-        g[(p['comic'], p['licence'] if p['comic'] else p['marque'])].append(p)
-    r = []
-    for (c, n), v in g.items():
-        v.sort(key=lambda p: (p['nom'], RARETES.index(p['rarete'])))
-        r.append(dict(comic=c, nom=n, p=v, titres=list(dict.fromkeys(p['nom'] for p in v)), img=next((p['image'] for p in v if p['image']), None)))
-    return sorted(r, key=lambda x: (x['comic'], -len(x['p'])))
-
-
-def titre(g, futur=False):
-    t, n = g['titres'], len(g['titres'])
-    v = 'will release' if futur else 'releases'
-    if g['comic']:
-        return f'{t[0]} {"joins" if not futur else "will join"} the digital comics' if n == 1 else f'{g["nom"]} {v} {n} digital comics'
-    m = g['p'][0]['methode']
-    if n == 1:
-        a = {'AUCTION': 'goes to auction', 'CRAFT': 'can be crafted'}.get(m, 'arrives on VeVe')
-        b = {'AUCTION': 'will go to auction', 'CRAFT': 'will be open to crafting'}.get(m, 'is coming to VeVe')
-        return f'{t[0]} {b if futur else a}'
-    if n == 2:
-        return f'{t[0]} and {t[1]} {"are coming to" if futur else "arrive on"} VeVe'
-    return f'{g["nom"]}: {n} new collectibles' + (' on the way' if futur else '')
-
-
-def detail(g):
-    l, m = g['p'], g['p'][0]
-    r = []
-    if g['comic']:
-        r.append(f'{pluriel(len(g["titres"]), "title")}, {tirages(l)} copies per cover' if tirages(l) else pluriel(len(g['titres']), 'title'))
-        if prix(l):
-            r.append(f'{prix(l)} in the store')
-    else:
-        if len(g['titres']) > 2:
-            r.append(liste(g['titres'][:4]) + (f', and {len(g["titres"]) - 4} more' if len(g['titres']) > 4 else ''))
-        if tirages(l):
-            r.append(f'{tirages(l)} {"copy" if tirages(l) == "1" else "copies"}' + (' each' if len(l) > 1 and '–' not in tirages(l) and ' to ' not in tirages(l) else ''))
-        if prix(l) and m['methode'] not in ('AUCTION', 'CRAFT'):
-            r.append(prix(l) + (', in a blind box' if m['boite'] else ''))
-        if m['methode'] in ('WAITLIST', 'RESERVATION'):
-            r.append('sold ' + METHODE[m['methode']])
-    if m['heure']:
-        r.append(f'at {m["heure"]} UTC')
-    return '. '.join(x[0].upper() + x[1:] for x in r) + '.' if r else ''
-
-
 def rendre(d):
-    s = Site('news', 'vevenews.com', NOM, gabarit, theme='#ffd100')
-    par_jour = defaultdict(list)
+    s = Site('news', 'vevenews.com', NOM, gabarit, theme='#070a2c'); s.jour = d.jour
+    U = lambda x: f'/stories/{x["a"]}/'; iso = D.date.fromisoformat; L = [x for x in A if iso(x['d']) <= d.jour]
+    im = lambda x, p='loading="lazy"': f'<div><img src="{s.a(x["img"] + ".webp")}" alt="" width="1300" height="867" {p}></div>'
+    st = lambda x, cl='', h='h3', ch=False: f'<a class="st {cl}" href="{U(x)}">{im(x, "" if cl else "loading=lazy")}<p class="d">{x["rub"]}, {date_en(iso(x["d"]))}</p><{h} class="t">{x["t"] if cl else x["court"]}</{h}>{"<p>" + x["ch"] + "</p>" if ch else ""}</a>'
+    # sorties
+    jours = defaultdict(lambda: defaultdict(list))
     for p in d.pieces:
-        par_jour[p['date']].append(p)
-    ix = {k: dict(d.indice(l, d.jour - D.timedelta(130))) for k, l in (('c', d.objets), ('b', d.bd))}
+        if d.jour - D.timedelta(14) <= p['date']:
+            jours[p['date']][('c', p['licence']) if p['comic'] else ('o', p['serie'])].append(p)
 
-    def mouvement(j):
-        def m(k, n):
-            a, b = ix[k].get(j - D.timedelta(n)), ix[k].get(j)
-            return (b / a - 1) * 100 if a and b else None
-        c, b = m('c', 7), m('b', 7)
-        if c is None or b is None:
-            return None, ''
-
-        def dit(n, v):
-            return f'{n} floors {"held" if abs(v) < .3 else "rose " + f"{abs(v):.1f}%" if v > 0 else "slipped " + f"{abs(v):.1f}%"}'
-        t = 'Prices were flat over the week' if abs(c) < .3 and abs(b) < .3 else f'Collectible prices {"edge up" if c > 0 else "edge down"} over the week' if abs(c) < 3 else f'Collectible prices {"climb" if c > 0 else "drop"} {abs(c):.0f}% in a week'
-        return t, f'{dit("Collectible", c)} and {dit("comic", b)} between {date_en(j - D.timedelta(7), False)} and {date_en(j, False)}, on average.'
-
-    def bloc_info(g, une=False, table=False, futur=False):
-        im = f'<img src="{e(g["img"])}" alt="{e(g["titres"][0])}" {"" if une else "loading=lazy "}width="272" height="346">' if g['img'] and (not g['comic'] or une) else ''
-        extra = ''
-        if g['comic'] and len(g['titres']) > 1:
-            extra = '<ul class="titres">' + ''.join(f'<li>{e(t)}</li>' for t in g['titres'][:40]) + '</ul>'
-        elif table and not g['comic']:
-            rangs = ''.join(f'<tr><td><a href="{e(p["lien"])}" rel="noopener">{e(p["nom"])}</a></td><td class="t-c">{NOM_RARETE[p["rarete"]]}</td><td class="nb">{entier(p["tirage"])}</td><td class="nb">{argent(p["boutique"])}</td>' + ('' if futur else f'<td class="nb">{argent(p["floor"])}</td>') + '</tr>' for p in g['p'])
-            extra = f'<div class="table"><table><thead><tr><th scope="col">Piece</th><th scope="col" class="t-c">Rarity</th><th scope="col" class="nb">Copies</th><th scope="col" class="nb">Store</th>{"" if futur else "<th scope=col class=nb>Floor now</th>"}</tr></thead><tbody>{rangs}</tbody></table></div>'
-        lic = g['p'][0]['licence']
-        return f'<article class="info{" une" if une and im else ""}"><div><h3>{e(titre(g, futur))}</h3><p>{e(detail(g))}</p>' + (f'<p class="det">{e(lic)}</p>' if lic != g['nom'] and not g['comic'] else '') + (extra if not (une and im) else '') + f'</div>{im}</article>' + (f'<div>{extra}</div>' if une and im and extra else '')
-
-    def zone(lettre, t, corps, id_):
-        return f'<section class="zone" id="{id_}"><div class="lettre" aria-hidden="true">{lettre}</div><div><h2>{t}</h2>{corps}</div></section>'
-
-    editions = []
-    for n in range(0, 91):
-        j = d.jour - D.timedelta(n)
-        g = groupes(par_jour.get(j, []))
-        if g or n == 0:
-            editions.append(dict(j=j, g=g, u=f'/{j.isoformat()}/'))
-
-    futurs = [(j, groupes(l)) for j, l in sorted(par_jour.items()) if j > d.jour]
-    # la une du jour : la sortie du jour, sinon le mouvement des prix
-    def une(x):
-        if x['g']:
-            t = titre(x['g'][0])
-            autres = len(x['g']) - 1
-            return t, detail(x['g'][0])
-        t, dt = mouvement(x['j'])
-        return t or 'A quiet day on VeVe', dt
-    for x in editions:
-        x['t'], x['d'] = une(x)
-    if not editions[0]['g'] and futurs and (futurs[0][0] - d.jour).days == 1:
-        g = futurs[0][1][0]
-        n = len(g['titres'])
-        editions[0]['t'] = 'Tomorrow on VeVe: ' + (g['titres'][0] if n == 1 else f'{n} digital comics from {g["nom"]}' if g['comic'] else f'{n} new {g["nom"]} collectibles')
-        editions[0]['d'] = detail(g)
-
-    def jours(l):
-        return '<ul class="jours">' + ''.join(f'<li><a href="{x["u"]}"><b>{JOURS[x["j"].weekday()][:3]} {date_en(x["j"], False)}</b><span>{e(x["t"])}</span><small>{pluriel(sum(len(g["titres"]) for g in x["g"]), "release")}</small></a></li>' for x in l) + '</ul>'
-
-    def corps(x, i, accueil=False):
-        z = []
-        if x['g']:
-            z.append(zone('A', 'Released ' + ('today' if i == 0 else 'that day'), ''.join(bloc_info(g, k == 0, True) for k, g in enumerate(x['g'])), 'released'))
-        suite = futurs if i == 0 else []
-        if suite:
-            z.append(zone(chr(65 + len(z)), 'Arriving next', ''.join(f'<p class="det" style="margin:1.2rem 0 -.7rem;font-weight:700">{JOURS[j.weekday()]} {date_en(j, False)}</p>' + ''.join(bloc_info(g, k == 0 and jj == 0 and not x['g'], False, True) for k, g in enumerate(gs)) for jj, (j, gs) in enumerate(suite[:4])), 'next'))
-        t, dt = mouvement(x['j'])
-        if t:
-            z.append(zone(chr(65 + len(z)), 'Prices', f'<article class="info"><div><h3>{t}</h3><p>{dt}</p></div></article>', 'prices'))
-        if i == 0 and d.hausses:
-            mv = ''.join(f'<article class="info"><img src="{e(h["image"])}" alt="{e(h["nom"])}" loading="lazy" width="83" height="106"><div><h3>{e(h["nom"])}</h3><p class="det">{NOM_RARETE[h["rarete"]]}, {argent(float(h["floor_j7"]))} to {argent(float(h["floor"]))}</p></div><b>{pct(float(h["variation_7j_pct"]), 0)}</b></article>' for h in sorted(d.hausses, key=lambda h: (h['type'] == 'comic', int(h['rang']))) if h['image'])
-            z.append(zone(chr(65 + len(z)), 'Biggest rises with real sales', f'<p style="margin-top:1rem">Floor prices over seven days, only for pieces sold at least five times.</p><div class="mv">{mv}</div>', 'rises'))
-        return ''.join(z)
-
-    def panneau(x, h1, extra=''):
-        return f'<div class="c panneau"><div><time datetime="{x["j"].isoformat()}">{JOURS[x["j"].weekday()]} {date_en(x["j"])}</time><h1>{e(h1)}</h1>{extra}</div><div class="porte" aria-hidden="true">{x["j"].day}</div></div>'
-    x0 = editions[0]
-    desc = f'{x0["t"]}. {x0["d"]} VeVe releases, upcoming drops and price moves, every day.'
-    accueil = panneau(x0, x0['t']) + '<!--fin-tete--><div class="c">' + corps(x0, 0, True) + zone('<svg width="44%" viewBox="0 0 20 20"><path d="M17 10H4M10 4l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="3"/></svg>', 'The days before', jours(editions[1:9]) + '<p style="margin-top:1.4rem"><a class="btn" href="/archive/">All past days ' + FLECHE + '</a></p>', 'before') + '</div>'
-    s.page('/', f'VeVe News: {x0["t"]}', desc[:300], accueil, ld=[s.website('Independent daily bulletin about VeVe digital collectibles and comics.')])
-    for i, x in enumerate(editions):
-        ap = f'<a class="btn" href="{editions[i - 1]["u"]}">Next day {FLECHE}</a>' if i else '<span></span>'
-        av = f'<a class="btn" href="{editions[i + 1]["u"]}">{FLECHE_G} Previous day</a>' if i + 1 < len(editions) else '<span></span>'
-        img = next((g['img'] for g in x['g'] if g['img']), None)
-        art = {'@context': 'https://schema.org', '@type': 'NewsArticle', 'headline': x['t'][:110], 'datePublished': x['j'].isoformat() + 'T18:00:00Z', 'dateModified': d.collecte.isoformat() + 'Z' if i == 0 else x['j'].isoformat() + 'T18:00:00Z', 'mainEntityOfPage': f'https://vevenews.com{x["u"]}', 'author': {'@type': 'Organization', 'name': NOM, 'url': 'https://vevenews.com/about/'}, 'publisher': {'@type': 'Organization', 'name': NOM}, **({'image': [img]} if img else {})}
-        s.page(x['u'], f'{x["t"]} ({date_en(x["j"])})', f'VeVe on {date_en(x["j"])}. {x["d"]}'[:300], panneau(x, x['t']) + '<!--fin-tete--><div class="c">' + corps(x, i) + f'<div class="voisin">{av}{ap}</div></div>', type_='article', ld=[art, s.fil(('VeVe News', '/'), ('Past days', '/archive/'), (date_en(x['j']), x['u']))], maj=x['j'], index=bool(x['g']) or i == 0)
-
-    def arrive():
-        if not futurs:
-            return '<p style="padding-top:2rem">Nothing is announced yet. VeVe usually publishes the next releases a few days ahead.</p>'
-        return ''.join(zone(str(j.day), f'{JOURS[j.weekday()]} {date_en(j, False)}', ''.join(bloc_info(g, False, True, True) for g in gs), j.isoformat()) for j, gs in futurs)
-    nf = sum(len(g['titres']) for _, gs in futurs for g in gs)
-    s.page('/upcoming/', 'Upcoming VeVe drops: dates, prices and edition sizes', f'{pluriel(nf, "release")} already in the VeVe catalogue for the coming days, with date, time in UTC, price and number of copies.', f'<div class="c panneau"><div><h1>Arriving on VeVe</h1><p style="margin:1rem 0 0;font-size:1.15rem">{pluriel(nf, "release")} already in the catalogue. Times are in UTC; comics come without an hour. VeVe can change a date.</p></div></div><!--fin-tete--><div class="c">{arrive()}</div>', ld=[s.fil(('VeVe News', '/'), ('Upcoming', '/upcoming/'))])
-    mois = defaultdict(list)
-    for x in editions:
-        mois[(x['j'].year, x['j'].month)].append(x)
-    s.page('/archive/', 'VeVe News archive: every release, day by day', 'Three months of VeVe releases and headlines, one page per day.', '<div class="c panneau"><div><h1>Past days</h1><p style="margin:1rem 0 0;font-size:1.15rem">Three months of releases, one page per day. Each page also shows what the pieces cost now.</p></div></div><!--fin-tete--><div class="c">' + ''.join(f'<h2 class="mois">{MOIS[m - 1]} {a}</h2>{jours(l)}' for (a, m), l in mois.items()) + '</div>', ld=[s.fil(('VeVe News', '/'), ('Past days', '/archive/'))])
-    s.page('/about/', 'How VeVe News is written', 'VeVe News is written by a program from the public VeVe catalogue. What it covers, what it leaves out, and how to spot an error.', '''<div class="c panneau"><div><h1>How it is written</h1></div></div><!--fin-tete--><div class="c prose"><h2>By a program, from facts</h2><p>Every day a program reads the public VeVe catalogue and writes the bulletin: what was released, how many copies, at what price, what is announced next, and how prices moved. Nobody edits the page before it goes out, and no text is copied from VeVe’s own announcements.</p><h2>What it leaves out</h2><p>Rumours, opinions and predictions. If the catalogue does not give a price, a time or a number of copies, the bulletin does not either.</p><h2>Prices</h2><p>A price is the lowest one asked on the market. “Biggest rises” only lists pieces sold at least five times in the week, because a rise without a sale is just an ambitious seller.</p><h2>Days stay online for three months</h2><p>The “floor now” column on older days shows the current price, not the price of that day.</p></div>''')
-    s.page('/legal/', 'Legal and privacy | VeVe News', 'Publisher, hosting and privacy.', f'<div class="c panneau"><div><h1>Legal and privacy</h1></div></div><!--fin-tete--><div class="c prose"><h2>Publisher</h2><p>vevenews.com is published on a non-professional basis by a private individual. The hosting provider has their identity, in line with the law.</p><h2>Hosting</h2><p>{HEBERGEUR}. Delivered through Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p><h2>Independence</h2><p>VeVe News is not VeVe. It has no link with VeVe, ECOMI or the brands it writes about, whose names and pictures remain their property.</p><h2>Privacy</h2><p>No account, no cookies, no advertising, no statistics script. Pictures come from VeVe’s servers, which see your IP address when they load.</p></div>', index=False)
-    s.page('/404/', 'Page not found | VeVe News', 'This page does not exist.', '<div class="c panneau"><div><h1>No arrival at this address</h1><p style="margin:1rem 0">The page may be more than three months old.</p><div class="sens"><a href="/">Today’s news</a><a href="/archive/">Past days</a></div></div></div><!--fin-tete-->', index=False, fichier='404.html')
-    items = ''.join(f'<item><title>{e(x["t"])}</title><link>https://vevenews.com{x["u"]}</link><guid>https://vevenews.com{x["u"]}</guid><pubDate>{D.datetime(x["j"].year, x["j"].month, x["j"].day, 18):%a, %d %b %Y %H:%M:%S} +0000</pubDate><description>{e(x["d"])}</description></item>' for x in editions[:30])
-    s.ecrire('feed.xml', f'<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>VeVe News</title><link>https://vevenews.com/</link><description>Independent daily bulletin about VeVe.</description><language>en</language>{items}</channel></rss>')
+    def bloc(j, k, v, quand=True):
+        v = sorted(v, key=lambda p: (p['nom'], RARETES.index(p['rarete']))); noms = list(dict.fromkeys(p['nom'] for p in v)); p = v[0]; vus, vi = set(), ''
+        for q in v:
+            if q['image'] and q['nom'] not in vus and len(vus) < 8:
+                vus.add(q['nom']); vi += f'<li><a href="{e(q["lien"])}" rel="noopener"><img src="{e(q["image"])}" alt="" loading="lazy" width="240" height="316">{e(q["nom"])}</a></li>'
+        bq = sorted({q['boutique'] for q in v if q['boutique']}); pr = '' if not bq else argent(bq[0]) if len(bq) == 1 else f'{argent(bq[0])} to {argent(bq[-1])}'
+        t = f'{k[1]}: {pluriel(len(noms), "comic")}' if k[0] == 'c' else k[1]
+        n = sum(q['tirage'] or 0 for q in v); inf = [f'{n:,} copies' + (' in all' if len(v) > 1 else '') if n else '', pr + (' a box' if p['boite'] and k[0] == 'o' and pr else ''), {'AUCTION': 'sold at auction', 'CRAFT': 'by crafting'}.get(p['methode'], '') if len({q['methode'] for q in v}) == 1 else '']
+        reste = len(noms) - len(vus)
+        return f'<div class="pg1"><div><p class="d" style="margin:0 0 8px">{JOURS[j.weekday()]} {date_en(j, False)}{", " + p["heure"] + " UTC" if p["heure"] else ""}</p><h3>{e(t)}</h3><p style="margin-top:12px">{". ".join(x[0].upper() + x[1:] for x in inf if x)}.{f" And {reste} more titles." if reste > 0 else ""}</p></div><ul class="vign">{vi}</ul></div>'
+    fut = sorted(j for j in jours if j > d.jour); pas = sorted((j for j in jours if j <= d.jour), reverse=True)
+    ordre = lambda j: sorted(jours[j].items(), key=lambda x: (x[0][0] == 'c', -len(x[1])))
+    aven = [bloc(j, k, v) for j in fut for k, v in ordre(j)]; rec = [bloc(j, k, v) for j in pas for k, v in ordre(j) if any(q['image'] for q in v)]
+    quand = []
+    for j in fut + [d.jour]:
+        for k, v in ordre(j):
+            if v[0]['heure']:
+                hh, mm = map(int, v[0]['heure'].split(':')); quand.append([int(D.datetime(j.year, j.month, j.day, hh, mm, tzinfo=D.timezone.utc).timestamp() * 1000), k[1]])
+    quand.sort()
+    dir_ = f'''<div class="dir" data-quand='{e(json.dumps(quand[:12], ensure_ascii=False))}'><div class="c"><span>Next drop</span><a href="/drops/">{e(quand[0][1])}</a><span class="t k" role="timer" aria-label="Time left before the drop">{date_en(fut[0]) if fut else ""}</span></div></div>''' if quand else ''
+    # marche
+    def mouv(ty, n):
+        r = [x for x in d.hausses if x['type'] == ty and x['image'] and float(x['floor'] or 0) >= 3][:n]
+        return '<ul class="mv">' + ''.join(f'<li><a href="{e(d.par_id[x["uuid"]]["lien"]) if x["uuid"] in d.par_id else "/market/"}" rel="noopener"><img src="{e(x["image"])}" alt="" loading="lazy" width="240" height="316"><p class="t">+{float(x["variation_7j_pct"]):.0f}%</p><b>{e(x["nom"])}</b><span>{argent(float(x["floor_j7"]))} to {argent(float(x["floor"]))}, {pluriel(int(x["ventes_7j"]), "sale")}</span></a></li>' for x in r) + '</ul>'
+    # annonces officielles
+    F = [x for x in d.flux if x['s'] == 'veve']; TI = {'app': 'The app', 'collectibles': 'Collectibles', 'comics': 'Comics', 'events': 'Events', 'artworks': 'Artworks', 'culture': 'Pop culture'}
+    fil = lambda c, n, h='h3': f'<div><{h} class="t"{" style=font-size:38px" if h == "h2" else ""}>{TI[c]}</{h}><ul>' + ''.join(f'<li><a href="{e(x["u"])}" rel="noopener"><small>{date_en(iso(x["d"]))}</small>{e(x["t"])}</a></li>' for x in [x for x in F if x['c'] == c][:n]) + '</ul></div>'
+    s.page('/', 'VeVe News: drops, market and community news for VeVe collectors', f'Independent VeVe news in English: what drops next, what moves on the market, what changes in the app. {L[0]["court"]}, and more on {date_en(d.jour)}.', f'''<section class="hero"><div class="c"><h1>Live from VeVe</h1><p>What drops, what moves and what changes for collectors. Reported by collectors, independent of VeVe.</p></div><img src="{s.a('hero.webp')}" width="2600" height="1393" alt="Reporter April O’Neil and the blue Channel 6 van in front of giant red letters spelling News, with parcels parachuting over the city"></section>{dir_}
+<section class="s"><div class="c"><div class="top">{st(L[0], "une", "h2", True)}<div class="cot">{st(L[1])}{st(L[2])}</div></div><div class="g3">{"".join(st(x) for x in L[3:6])}</div>{'<a class="b" href="/stories/">All stories</a>' if len(L) > 6 else ''}</div></section>
+<section class="s nuit"><div class="c"><h2>{"On the schedule" if aven else "Just released"}</h2><div class="pr">{"".join((aven or rec)[:4])}</div><a class="b" href="/drops/">Every recent drop</a></div></section>
+<section class="s"><div class="c"><h2>Climbing this week</h2><p style="max-width:40em;margin:-14px 0 28px;font-size:20px">Collectibles whose lowest price rose the most in seven days, with real sales behind them.</p>{mouv("collectible", 5)}<a class="b" href="/market/">Comics too</a></div></section>
+<section class="s" style="padding-top:0"><div class="c"><h2>Straight from VeVe</h2><div class="w">{fil("app", 4)}{fil("collectibles", 4)}{fil("events", 4)}</div><a class="b" href="/wire/">All official posts</a></div></section>''', scripts=('app.js',), ld=[s.website('Independent news about VeVe and its collectors.')])
+    s.page('/stories/', 'All stories | VeVe News', 'Every story published by VeVe News: drops, app updates, market prices and numbers about VeVe collectibles and comics.', f'<div class="pa"><div class="c"><h1>All stories</h1><div class="g3">{"".join(st(x, h="h2").replace("<h2 class=\"t\"", "<h2 class=\"t\" style=\"font-size:38px\"") for x in L)}</div></div></div>', ld=[s.fil(('VeVe News', '/'), ('Stories', '/stories/'))])
+    for x in L:
+        src = ''.join(f'<li><a href="{u}" rel="noopener">{t}</a></li>' if u else f'<li>{t}</li>' for t, u in x['src'])
+        s.page(U(x), x['t'], x['ch'], f'''<article class="pa"><div class="c"><p class="d" style="margin:0 0 12px">{x["rub"]}. Published on {date_en(iso(x["p"]))}</p><h1 style="font-size:clamp(50px,6.6vw,104px);max-width:12em">{x["t"]}</h1><p class="i">{x["ch"]}</p><img class="couv" src="{s.a(x["img"] + ".webp")}" alt="" width="1300" height="867"><div class="art"><div class="tx">{x["h"]}<h2>Source{"s" if len(x["src"]) > 1 else ""}</h2><ul>{src}</ul></div><aside aria-label="More stories">{"".join(st(z, h="h2").replace("<h2 class=\"t\"", "<h2 class=\"t\" style=\"font-size:32px\"") for z in [z for z in L if z is not x][:3])}</aside></div></div></article>''', type_='article', maj=iso(x['p']), image='https://vevenews.com' + s.a(x['img'] + '.webp'), ld=[s.fil(('VeVe News', '/'), ('Stories', '/stories/'), (x['court'], U(x))), {'@context': 'https://schema.org', '@type': 'NewsArticle', 'headline': x['t'], 'datePublished': x['p'], 'image': 'https://vevenews.com' + s.a(x['img'] + '.webp'), 'author': {'@type': 'Organization', 'name': NOM}, 'publisher': {'@type': 'Organization', 'name': NOM}}])
+    prochain = f'<h2>Coming up</h2><div class="pr">{"".join(aven)}</div>' if aven else '<h2>Nothing announced yet</h2><p>VeVe usually announces drops a few days ahead.</p>'
+    s.page('/drops/', 'VeVe drops: what is coming and what just came out', f'Every upcoming VeVe drop with its date, time, price and edition size, and everything released in the last two weeks. Updated {date_en(d.jour)}.', f'<div class="nuit"><div class="pa"><div class="c"><h1 style="margin-bottom:40px">Drops</h1>{prochain}</div></div></div><section class="s clair"><div class="c"><h2>The last two weeks</h2><div class="pr">{"".join(rec)}</div></div></section>', ld=[s.fil(('VeVe News', '/'), ('Drops', '/drops/'))])
+    s.page('/market/', 'VeVe market this week: the biggest climbers', f'The VeVe collectibles and comics whose floor price climbed the most over seven days, with real sales behind them. Read on {date_en(d.jour)}.', f'''<div class="pa"><div class="c"><h1>Climbing this week</h1><p class="i">Seven days to {date_en(d.jour)}. We only list pieces that actually sold several times, at $3 or more, because one odd listing is not news.</p><h2 style="margin:50px 0 26px">Collectibles</h2>{mouv("collectible", 10)}<h2 style="margin:70px 0 26px">Comics</h2>{mouv("comic", 10)}</div></div>''', ld=[s.fil(('VeVe News', '/'), ('Market', '/market/'))])
+    s.page('/wire/', 'Official VeVe posts, sorted by topic', 'The latest posts from the official VeVe blog in one place: app updates, collectibles, comics, artworks, events and pop culture, with links.', f'<div class="pa"><div class="c"><h1>Straight from VeVe</h1><p class="i">Headlines from VeVe’s own blog, with a link to each post. We did not write these.</p><div class="w" style="margin-top:44px">{"".join(fil(c, 12, "h2") for c in TI)}</div></div></div>', ld=[s.fil(('VeVe News', '/'), ('Official posts', '/wire/'))])
+    s.page('/about/', 'About VeVe News: who writes it and how', 'How VeVe News works: who writes the stories, where the prices and dates come from, and what the site will never do.', '''<div class="pa"><div class="c"><h1>About VeVe News</h1><div class="tx"><h2>Who we are</h2><p>An independent site for VeVe collectors. Nobody at VeVe or ECOMI reads our stories before they come out, and nobody pays for one.</p><h2>How stories are made</h2><p>Each story names its source at the end. When a sentence is our own reading and not a fact, it says so. AI tools help with the research, the writing and the cover montages.</p><h2>Where the numbers come from</h2><p>Release dates, edition sizes and prices come from VeVe’s public catalogue, read once a day. A price is the lowest asking price, not a value. The figures in a story stay as they were on the day it came out.</p><h2>What we do not do</h2><p>We do not tell you what to buy, and we do not publish rumours or leaks.</p></div></div></div>''')
+    s.page('/legal/', 'Legal and privacy | VeVe News', 'Who publishes VeVe News, who hosts it and what it does with your data.', f'''<div class="pa"><div class="c"><h1>Legal and privacy</h1><div class="tx"><h2>Publisher</h2><p>vevenews.com is published on a non-professional basis by a private individual, whose identity has been given to the hosting provider as the law allows.</p><h2>Hosting</h2><p>{HEBERGEUR}. Delivered through Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA.</p><h2>Names and pictures</h2><p>VeVe, the brands and the characters belong to their owners. Pictures are used to report on the items they show.</p><h2>Your data</h2><p>No account, no cookie, no visitor tracking of ours.</p></div></div></div>''')
+    s.page('/404/', 'Page not found | VeVe News', 'This page does not exist on VeVe News.', f'''<div class="pa"><div class="c"><h1>No signal here</h1><p class="i">This page does not exist, or has moved.</p><a class="b" href="/">Back to the news</a><img class="couv" src="{s.a('hero.webp')}" alt=""></div></div>''', index=False, fichier='404.html')
+    dt = lambda x: format_datetime(D.datetime.combine(iso(x['p']), D.time(8), D.timezone.utc))
+    s.ecrire('feed.xml', f'<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>VeVe News</title><link>https://vevenews.com/</link><description>Independent news for VeVe collectors</description><language>en</language>' + ''.join(f'<item><title>{e(x["t"])}</title><link>https://vevenews.com{U(x)}</link><guid>https://vevenews.com{U(x)}</guid><pubDate>{dt(x)}</pubDate><description>{e(x["ch"])}</description></item>' for x in L) + '</channel></rss>\n')
     s.finir(d.jour)

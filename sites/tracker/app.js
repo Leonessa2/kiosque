@@ -29,7 +29,7 @@ $$("canvas[data-feu]").forEach(feu);
 const garde = {};
 async function releve(pos, len, n) {
   if (garde[pos]) return garde[pos];
-  const r = await fetch("/d/mints-20260716.bin", { headers: { Range: `bytes=${pos}-${pos + len - 1}` } });
+  const r = await fetch("/d/mints-20260716.bin?v=1", { headers: { Range: `bytes=${pos}-${pos + len - 1}` } });
   if (!r.ok) throw new Error(r.status);
   let b = await r.arrayBuffer();
   if (r.status === 200 && b.byteLength > len) b = b.slice(pos, pos + len);
