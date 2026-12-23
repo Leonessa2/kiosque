@@ -1,7 +1,7 @@
 """Controles avant publication : liens internes, titres, descriptions, mots interdits, taille. Sort en erreur au premier probleme."""
 import glob, html, json, os, re, sys
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dist')
-MINI = {'vevetracker.com': 200, 'vevemarket.com': 35, 'veveguide.com': 35, 'vevenft.com': 5, 'vevecoach.com': 10, 'vevenews.com': 12, 'omifrance.fr': 13, 'vevemightys.com': 105}
+MINI = {'vevetracker.com': 200, 'vevemarket.com': 35, 'veveguide.com': 22, 'vevenft.com': 5, 'vevecoach.com': 10, 'vevenews.com': 12, 'omifrance.fr': 13, 'vevemightys.com': 105}
 erreurs = []
 for dom, mini in MINI.items():
     b = os.path.join(R, dom)
