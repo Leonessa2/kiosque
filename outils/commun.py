@@ -53,9 +53,10 @@ class Site:
         os.makedirs(self.out)
         self.adresses, self.v = [], {}
         for f in sorted(os.listdir(self.src)):
-            if f.endswith(('.css', '.js', '.woff2', '.svg', '.png', '.webp')):
+            if f.endswith(('.css', '.js', '.woff2', '.svg', '.png', '.jpg', '.webp')):
                 with open(os.path.join(self.src, f), 'rb') as s:
                     self.v[f] = hashlib.sha256(s.read()).hexdigest()[:8]
+        self.og = next((f for f in ('og.jpg', 'og.png') if f in self.v), None)
         os.makedirs(os.path.join(self.out, 'a'))
         for f in self.v:
             with open(os.path.join(self.src, f), 'rb') as s:
@@ -81,24 +82,24 @@ class Site:
     def json(self, chemin, objet):
         self.ecrire(chemin, json.dumps(objet, ensure_ascii=False, separators=(',', ':')))
 
-    def page(self, adresse, titre, desc, corps, *, index=True, ld=None, scripts=(), type_='website', maj=None, fichier=None, image=None):
+    def page(self, adresse, titre, desc, corps, *, index=True, ld=None, scripts=(), type_='website', maj=None, fichier=None, image=None, lang=None, autres=None):
         assert adresse.startswith('/') and adresse.endswith('/'), adresse
         url = f'https://{self.domaine}{adresse}'
         polices = ''.join(f'<link rel="preload" href="{self.a(f)}" as="font" type="font/woff2" crossorigin>' for f in ('titre.woff2', 'texte.woff2') if f in self.v)
         tete = f'''<!doctype html>
-<html lang="{self.lang}">
+<html lang="{lang or self.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(titre)}</title>
 <meta name="description" content="{e(desc)}">
 <meta name="robots" content="{'index,follow,max-image-preview:large' if index else 'noindex,follow'}">
-''' + (f'<link rel="canonical" href="{url}">\n' if fichier != '404.html' else '') + f'''<meta property="og:type" content="{type_}">
+''' + (f'<link rel="canonical" href="{url}">\n' if fichier != '404.html' else '') + ''.join(f'<link rel="alternate" hreflang="{k}" href="https://{self.domaine}{v}">\n' for k, v in (autres or {}).items()) + f'''<meta property="og:type" content="{type_}">
 <meta property="og:site_name" content="{e(self.nom)}">
 <meta property="og:title" content="{e(titre)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{url}">
-''' + (f'<meta property="og:image" content="https://{self.domaine}{self.a("og.png")}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n' if 'og.png' in self.v else '') + f'''<meta name="theme-color" content="{self.theme}">
+''' + (f'<meta property="og:image" content="{image or "https://" + self.domaine + self.a(self.og)}">\n' + ('' if image else '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n') + '<meta name="twitter:card" content="summary_large_image">\n' if self.og else '') + f'''<meta name="theme-color" content="{self.theme}">
 <link rel="icon" href="{self.a('icone.svg')}" type="image/svg+xml">
 {polices}
 <link rel="stylesheet" href="{self.a('style.css')}">

@@ -11,6 +11,7 @@ if __name__ == '__main__':
     t = time.time()
     d = donnees.Donnees()
     for s in args or SITES:
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sites', s))
         spec = importlib.util.spec_from_file_location('rendu_' + s, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sites', s, 'rendu.py'))
         m = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(m)
