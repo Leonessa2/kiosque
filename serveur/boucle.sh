@@ -19,7 +19,7 @@ relever() {
       rm -rf "$S/v-$w"; mv $S/arrive "$S/v-$w"
       ln -sfn "v-$w" $S/nouveau && mv -T $S/nouveau $S/courant 2>/dev/null || ln -sfn "v-$w" $S/courant
       echo "releve : $w en ligne"
-      ls -dt $S/v-* | tail -n +4 | xargs -r rm -rf
+      ls -d $S/v-* | sort -r | tail -n +4 | xargs -r rm -rf
     else
       echo "releve : version incomplete ($n sites sur 8), on garde l'actuelle"
     fi
@@ -28,7 +28,9 @@ relever() {
   fi
   rm -rf $S/arrive $S/arrive.tgz
 }
-printenv CONF_B64 | base64 -d > /etc/nginx/conf.d/default.conf
+# le reglage nginx vient du meme commit que cette boucle ; sans reseau, on reprend la copie gardee
+wget -q -T 20 -O $S/nginx.neuf "https://raw.githubusercontent.com/Leonessa2/kiosque/$REV/serveur/nginx.conf" && [ -s $S/nginx.neuf ] && mv $S/nginx.neuf $S/nginx.conf
+cp $S/nginx.conf /etc/nginx/conf.d/default.conf
 nginx -t || exit 1
 relever
 ( while :; do sleep 1200; relever; done ) &
