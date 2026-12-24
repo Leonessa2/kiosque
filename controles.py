@@ -28,7 +28,7 @@ for dom, mini in MINI.items():
             if not os.path.exists(b + f + ('index.html' if f.endswith('/') else '')):
                 erreurs.append(f'{dom}{n} : lien mort {u}')
         texte = re.sub(r'<script.*?</script>', '', t, flags=re.S)
-        for mot in (r'\bNone\b(?! in the last|</dd>)', r'\bnan\b', 'undefined', 'Misconfigured', 'Null Licensor', r'\bPreda\b', 'Leonessa', 'jetonveve', 'Traceback', r'\{e\(', r'\{pct'):
+        for mot in (r'\bNone\b(?! in the last| for sale</dd>|</dd>)', r'\bnan\b', 'undefined', 'Misconfigured', 'Null Licensor', r'\bPreda\b', 'Leonessa', 'jetonveve', 'Traceback', r'\{e\(', r'\{pct'):
             if re.search(mot, texte):
                 erreurs.append(f'{dom}{n} : contient {mot}')
         for autre in MINI:
