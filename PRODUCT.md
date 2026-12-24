@@ -16,7 +16,7 @@ Collectors of VeVe digital collectibles and digital comics, mostly on a phone, o
 
 ## Product Purpose
 
-Seven independent sites with one role each, plus one waiting for its role.
+Eight independent sites with one role each.
 
 - vevetracker.com (EN, FR): the story of one mint. Who held it, how often it moved, what its number refers to. A paid case file is described, orders are not open.
 - vevenews.com (EN): news about VeVe and its community. Own stories, drops, market climbers, official headlines.
@@ -25,7 +25,7 @@ Seven independent sites with one role each, plus one waiting for its role.
 - veveguide.com (EN, FR): guides, in the order a collector needs them.
 - vevecoach.com (EN): coaching service. Four programmes, free test, free drills. Bookings are not open.
 - vevenft.com (EN): VeVe told from the NFT side. Ownership, chains, burned copies.
-- vevemarket.com: first version, role to be defined.
+- vevemarket.com (EN): the daily report on the VeVe market. One word says whether prices rise or fall, then the index, breadth, licensors and records. Market-wide only: no price page per piece, no alerts, no account.
 
 ## Constraints
 

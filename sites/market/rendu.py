@@ -28,8 +28,14 @@ def gabarit(s, adresse, corps):
 '''
 
 
-def graphe(series, noms):
-    """Bandes hebdomadaires colorees par la variation sur 30 jours, et la courbe de l'indice."""
+def relief(mot, c):
+    """Le mot du jour en lettres geantes : la fin du titre. Le titre le contient aussi, cache a l'oeil, pour les lecteurs d'ecran et Google."""
+    return f'<div class="relief {"froid" if c < 0 else "chaud" if c > 0 else "calme"}" style="--l:{len(mot) + .5 * sum(mot.count(x) for x in "WM")}" aria-hidden="true"><span>{mot}</span></div>'
+
+
+def graphe(series, noms, mot=None):
+    """Bandes hebdomadaires colorees par la variation sur 30 jours, et la courbe de l'indice.
+    mot = {cle: (mot du jour, cran)} : ecrit en relief entre les bandes et la courbe (la courbe passe devant)."""
     g, L, H = '', 1000, 400
     for k, (cle, s) in enumerate(series.items()):
         v = [x for _, x in s]
@@ -42,7 +48,7 @@ def graphe(series, noms):
             b += f'<rect x="{x0:.1f}" y="0" width="{x1 - x0 + .6:.1f}" height="{H}" fill="var({TEINTES[cran(m) + 4]})"/>'
         pts = courbe([(i / (n - 1), x) for i, x in enumerate(v)], L, H, 60, 50)
         y = float(pts.split()[-1].split(',')[1]) / H * 100
-        g += f'<div data-g="{cle}"{" hidden" if k else ""}><svg viewBox="0 0 {L} {H}" preserveAspectRatio="none" role="img" aria-label="{e(noms[cle])} index over a year, from {v[0]:.0f} to {v[-1]:.0f}">{b}<polyline points="{pts}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><polyline points="{pts}" fill="none" stroke="var(--encre)" stroke-width="3.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><span class="repere" style="right:.6rem;top:{min(max(y - 11, 8), 90):.1f}%">{v[-1]:.1f}</span></div>'
+        g += f'<div data-g="{cle}"{" hidden" if k else ""}><svg viewBox="0 0 {L} {H}" preserveAspectRatio="none" aria-hidden="true">{b}</svg>{relief(*mot[cle]) if mot else ""}<svg viewBox="0 0 {L} {H}" preserveAspectRatio="none" role="img" aria-label="{e(noms[cle])} index over a year, from {v[0]:.0f} to {v[-1]:.0f}"><polyline points="{pts}" fill="none" stroke="#fff" stroke-width="8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/><polyline points="{pts}" fill="none" stroke="var(--encre)" stroke-width="3.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg><span class="repere" style="right:.6rem;top:{min(max(y - 11, 8), 90):.1f}%">{v[-1]:.1f}</span></div>'
     return g
 
 
@@ -67,14 +73,18 @@ def rendre(d):
         return u, sum(1 for p in l if p['f0'] and p[cle] and p['f0'] == p[cle]), b
     c30, b30 = var(ix['c'], 30), var(ix['b'], 30)
 
-    def verbe(v):
+    def etat(v):
         a = abs(v)
-        return 'is holding steady' if a < 1 else ('is ' + ('warming' if v > 0 else 'cooling') if a < 7 else ('is heating up fast' if v > 0 else 'is in a cold spell'))
-    titre = f'The VeVe market {verbe(c30)}'
+        return 'steady' if a < 1 else ('warming' if v > 0 else 'cooling') if a < 7 else ('heating up' if v > 0 else 'freezing')
+    mots = {k: (etat(v).upper(), cran(v)) for k, v in (('c', c30), ('b', b30))}
 
     def phrase(nom, v):
         return f'{nom} {"rose" if v > 0 else "fell"} {abs(v):.1f}%' if abs(v) >= .1 else f'{nom} did not move'
-    texte = f'{phrase("Collectible floors", c30)} in 30 days and {phrase("comic floors", b30)}. Prices collected on {date_en(d.jour)}.'
+    if f'{c30:.1f}' == f'{b30:.1f}' and abs(c30) >= .1:
+        chiffres = f'{phrase("Floors", c30)} in 30 days, for collectibles and comics alike'
+    else:
+        chiffres = f'{phrase("Collectible floors", c30)} in 30 days and {phrase("comic floors", b30)}'
+    texte = f'{chiffres}. Prices collected on {date_en(d.jour)}.'
 
     def releve():
         r = ''
@@ -112,21 +122,22 @@ def rendre(d):
         k = cran(x['v'])
         return f'<li><a class="t{k}" href="/licensors/{x["a"]}/"><span>{e(x["nom"])}</span><small>{pluriel(len(x["l"]), "piece")}</small><b>{pct(x["v"])}</b></a></li>'
 
-    def rang(p, dernier, cellule, cache=' cache'):
-        return '<tr><td>' + (f'<img src="{e(p["image"])}" alt="{e(p["nom"])}" loading="lazy" width="54" height="70">' if p['image'] else '') + f'</td><td><a href="{e(p["lien"])}" rel="noopener"><b>{e(p["nom"])}</b></a><small>{NOM_RARETE[p["rarete"]]}, {e(p["licence"])}</small></td><td class="n{cache}">{dernier}</td><td class="n">{cellule}</td></tr>'
-    hausses = ''.join(rang(d.par_id[h['uuid']], f'{argent(float(h["floor_j7"]))} to {argent(float(h["floor"]))}', f'<span class="pastille t{cran(float(h["variation_7j_pct"]))}">{pct(float(h["variation_7j_pct"]), 0)}</span>', '') for h in sorted(d.hausses, key=lambda h: -float(h['variation_7j_pct'])) if h['uuid'] in d.par_id)
+    def rang(p, dernier, cellule, sous=''):
+        return '<tr><td>' + (f'<img src="{e(p["image"])}" alt="{e(p["nom"])}" loading="lazy" width="54" height="70">' if p['image'] else '') + f'</td><td><a href="{e(p["lien"])}" rel="noopener"><b>{e(p["nom"])}</b></a><small>{NOM_RARETE[p["rarete"]]}, {e(p["licence"])}</small>{f'<small class="mobile">{sous}</small>' if sous else ""}</td><td class="n cache">{dernier}</td><td class="n">{cellule}</td></tr>'
+    def fourchette(h):
+        return f'{argent(float(h["floor_j7"]))} to {argent(float(h["floor"]))}'
+    hausses = ''.join(rang(d.par_id[h['uuid']], fourchette(h), f'<span class="pastille t{cran(float(h["variation_7j_pct"]))}">{pct(float(h["variation_7j_pct"]), 0)}</span>', fourchette(h)) for h in sorted(d.hausses, key=lambda h: -float(h['variation_7j_pct'])) if h['uuid'] in d.par_id)
     echelle = '<div class="legende">Change over 30 days: <span aria-hidden="true">' + ''.join(f'<b style="background:var({t})"></b>' for t in TEINTES) + '</span> −15% to +15%</div>'
     donnees = json.dumps({'d': depuis.isoformat(), 's': {k: [round(v, 2) for _, v in x] for k, x in ix.items()}}, separators=(',', ':'))
     desc = f'{texte} Index, breadth and price bands for {len(d.pieces):,} VeVe pieces, updated daily.'
     s.page('/', f'VeVe market today: {pct(c30)} for collectibles in 30 days', desc, f'''
-<div class="c ciel"><h1>{titre}</h1><p>{texte}</p></div>
-<div class="c barre"><div class="choix" role="group" aria-label="Index shown"><button type="button" data-s="c" aria-pressed="true">Collectibles</button><button type="button" data-s="b" aria-pressed="false">Comics</button></div>{echelle}</div>
-<div class="bandes" tabindex="0" role="group" aria-label="Floor index over one year. Use the left and right arrows to read a day.">{graphe(ix, noms)}<div class="cur"></div><div class="bulle" aria-live="polite"></div></div>
-<div class="c"><div class="axe"><span>{date_en(depuis)}</span><span>{date_en(depuis + D.timedelta(182))}</span><span>{date_en(d.jour)}</span></div><p class="note" style="margin-top:.8rem">Floor index, 100 on {date_en(depuis)}. The line is the index, each stripe is one week.</p>
+<div class="c ciel barre"><h1>The VeVe market is <span class="saut">{etat(c30)}</span></h1><div class="choix" role="group" aria-label="Index shown"><button type="button" data-s="c" aria-pressed="true">Collectibles</button><button type="button" data-s="b" aria-pressed="false">Comics</button></div></div>
+<div class="bandes" tabindex="0" role="group" aria-label="Floor index over one year. Use the left and right arrows to read a day.">{graphe(ix, noms, mots)}<div class="cur"></div><div class="bulle" aria-live="polite"></div></div>
+<div class="c"><div class="axe"><span>{date_en(depuis)}</span><span>{date_en(depuis + D.timedelta(182))}</span><span>{date_en(d.jour)}</span></div><p class="reponse">{texte.replace(date_en(d.jour), date_en(d.jour).replace(" ", "&nbsp;"))}</p><div class="cle"><p class="note">Floor index, 100 on {date_en(depuis)}. The line is the index, each stripe is one week.</p>{echelle}</div>
 <section class="duo"><div><h2>The reading</h2>{releve()}</div><div><h2>How many moved this week</h2>{partage('Collectibles', d.objets)}<div style="height:1.6rem"></div>{partage('Comics', d.bd)}</div></section>
 <section><h2>By licensor</h2><p>Change of the floor index over 30 days. The twelve licensors with the most pieces.</p><ul class="lic">{''.join(map(tuile, lic[:12]))}</ul><p style="margin-top:1.2rem"><a href="/licensors/">All {len(lic)} licensors</a></p></section>
 <section class="duo"><div><h2>What collectibles cost</h2><p>{len(ob):,} collectibles have a price today. Half of them cost {argent(med)} or less.</p></div>{tranches}</section>
-<section><h2>Rises backed by sales</h2><p>The largest floor increases of the week among pieces that really changed hands at least five times. A rise without sales is only a higher asking price, so it is not listed.</p><div class="table"><table class="t"><thead><tr><th scope="col"><span class="saut">Picture</span></th><th scope="col">Piece</th><th scope="col" class="n">Floor</th><th scope="col" class="n">7 days</th></tr></thead><tbody>{hausses}</tbody></table></div></section></div>
+<section><h2>Rises backed by sales</h2><p>The largest floor increases of the week among pieces that really changed hands at least five times. A rise without sales is only a higher asking price, so it is not listed.</p><div class="table"><table class="t"><thead><tr><th scope="col"><span class="saut">Picture</span></th><th scope="col">Piece</th><th scope="col" class="n cache">Floor</th><th scope="col" class="n">7 days</th></tr></thead><tbody>{hausses}</tbody></table></div></section></div>
 <script type="application/json" id="serie">{donnees}</script>''', scripts=['app.js'], ld=[s.website('Daily report on the VeVe digital collectibles market.')])
 
     s.page('/licensors/', f'VeVe market by licensor: {len(lic)} compared', f'Floor price trend over 30 days for {len(lic)} VeVe licensors, from Marvel to tokidoki. Updated {date_en(d.jour)}.', f'<div class="c ciel"><h1>Which licensors are warming up?</h1><p>Change of the floor index over 30 days, for every licensor with at least twelve priced pieces, largest catalogue first.</p>{echelle}</div><div class="c"><ul class="lic">{"".join(map(tuile, lic))}</ul></div>', ld=[s.fil(('Today', '/'), ('Licensors', '/licensors/'))])
