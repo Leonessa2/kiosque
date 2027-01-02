@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://vevenews.com/sitemap.xml
